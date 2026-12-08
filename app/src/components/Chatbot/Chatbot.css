@@ -1,0 +1,56 @@
+.chatbot-box {
+  display: flex;
+  flex-direction: column;
+  gap: 12px;
+}
+
+.chatbot-messages {
+  display: flex;
+  flex-direction: column;
+  gap: 10px;
+}
+
+.chat-row {
+  display: flex;
+}
+
+.chat-row.is-user {
+  justify-content: flex-end;
+}
+
+.chat-row.is-bot {
+  justify-content: flex-start;
+}
+
+.chat-bubble {
+  max-width: 100%;
+  padding: 12px 14px;
+  border-radius: 16px;
+  background: var(--surface-card, var(--bg-elevated, transparent));
+  border: 1px solid var(--border-subtle, color-mix(in srgb, currentColor 11%, transparent));
+  color: inherit;
+}
+
+.chat-bubble p {
+  margin: 0;
+}
+
+.chat-bubble:has(.csv-import-card) {
+  width: 100%;
+  background: transparent;
+  border: 0;
+  padding: 0;
+}
+
+.chat-bubble .csv-import-card {
+  margin-top: 10px;
+  width: 100%;
+  max-width: 100%;
+  box-sizing: border-box;
+}
+
+.chatbot-form {
+  display: flex;
+  gap: 8px;
+  align-items: center;
+}
