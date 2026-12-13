@@ -1,0 +1,36 @@
+/* ops.css — tarjetas y panel de operaciones del chat (prefijo op- para no chocar con el Chatbot) */
+.chat-home { display: flex; flex-direction: column; gap: 14px; }
+.op-bar { display: flex; gap: 8px; flex-wrap: wrap; justify-content: flex-end; }
+.op-meta { font-size: 12px; color: var(--muted); }
+.op-warn { margin: 0; padding: 10px 12px; border-radius: 10px; font-size: 12px; background: var(--amber-soft); color: var(--text); border: 1px solid var(--amber); }
+
+.op-panel, .op-card { background: var(--surface); border: 1px solid var(--line); border-radius: 14px; padding: 14px 16px; }
+.op-ops { list-style: none; margin: 0; padding: 0; display: flex; flex-direction: column; gap: 8px; }
+.op-ops li { display: flex; justify-content: space-between; align-items: center; gap: 10px; padding: 8px 10px; border-radius: 10px; border: 1px solid var(--line); font-size: 13px; }
+.op-ops li.is-current { border-color: var(--teal); background: var(--teal-soft); }
+.op-ops-actions { display: flex; gap: 6px; }
+.op-history { margin-top: 12px; font-size: 12px; }
+.op-history ol { padding-left: 18px; }
+.op-history ul { margin: 2px 0 8px; padding-left: 16px; }
+
+.op-cards { display: flex; flex-direction: column; gap: 12px; }
+.op-card summary { cursor: pointer; font-weight: 700; font-size: 13px; }
+.op-card-body { display: flex; flex-direction: column; gap: 12px; margin-top: 12px; }
+.op-grid { display: grid; grid-template-columns: repeat(auto-fit, minmax(180px, 1fr)); gap: 10px; }
+.op-field { display: flex; flex-direction: column; gap: 4px; font-size: 12px; color: var(--muted); }
+.op-field input, .op-field select { min-height: 40px; padding: 0 10px; border-radius: 8px; border: 1px solid var(--line); background: var(--surface-soft); color: var(--text); font-size: 14px; }
+.op-field-input { display: flex; align-items: center; gap: 6px; }
+.op-field-input input { flex: 1; min-width: 0; }
+.op-field-input em { font-style: normal; font-size: 12px; }
+.op-fieldset { border: 1px solid var(--line); border-radius: 10px; padding: 8px 12px; display: flex; gap: 16px; flex-wrap: wrap; font-size: 13px; }
+.op-fieldset legend { font-size: 12px; color: var(--muted); padding: 0 4px; }
+.op-items { list-style: none; margin: 0; padding: 0; display: flex; flex-direction: column; gap: 10px; }
+.op-items li { padding: 10px; border: 1px solid var(--line); border-radius: 10px; background: var(--surface-soft); }
+.op-item-head { display: flex; align-items: center; gap: 8px; margin-bottom: 8px; flex-wrap: wrap; }
+.op-item-head .text-button { margin-left: auto; }
+.op-chip { border-radius: 20px; padding: 3px 8px; font-size: 10px; font-weight: 700; border: 1px solid var(--line); }
+.op-chip-verified, .op-chip-confirmed { background: var(--blue-soft); }
+.op-chip-estimated, .op-chip-pending { background: var(--amber-soft); }
+.op-add { display: flex; gap: 8px; align-items: flex-end; flex-wrap: wrap; }
+.op-add .op-field { flex: 1; min-width: 180px; }
+.op-total { margin: 0; font-size: 14px; }

@@ -1,6 +1,6 @@
 import React, { useRef, useState } from 'react'
 import { Check, Database, Plus } from 'lucide-react'
-import { parseGlucoseCsv } from '../../utils/glucoseCsvImporter'
+import { parseGlucoseCsv } from '../../utils/GlucoseCsvImporter'
 import './GlucoseCsvImporter.css'
 
 export function GlucoseCsvImporter({ existingReadings = [], onImportReadings }) {

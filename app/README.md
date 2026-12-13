@@ -47,3 +47,22 @@ npm run build
 Esta carpeta es una entrega independiente. No contiene `node_modules` y no modifica el repositorio original.
 
 > Nota de instalación de esta versión: ejecutar `npm install` la primera vez para incorporar Lucide y actualizar el archivo de bloqueo. En ejecuciones posteriores se podrá utilizar `npm ci`.
+
+
+## Cambios sobre v1.3 (8 dic 2026)
+
+- **Home = chat.** Sin dashboard: tras la animación de la libélula (según el mood activo), Libélula presenta el resumen del día dentro de la conversación, con accesos rápidos. Los datos que no existen se muestran como «sin registro» o «no calculable», nunca como 0.
+- **Navegación en la barra superior** (Home, Alimentos, Registrar, Analítica, Ejercicios) y botón **Volver** en todas las vistas. En móvil se mantiene la barra inferior.
+- **Mi espacio** unificado: pestaña *General* (perfil, apariencia, preferencias, configuración, datos) y pestaña *Moods*.
+- **Libélula Moods** (Luk, Glik, Gluk): selector completo en Mi espacio y cambio rápido en el chat. Las sugerencias de mood solo se hacen con tu autorización, con 48 h de espera tras rechazar y se suspenden ante alertas críticas.
+- **Ejercicios**: catálogo abierto de wger (solo nombres y cómo se hacen; solo se envía lo que buscas).
+- **Datos guardados en el dispositivo** (IndexedDB, versión 3): operaciones del chat, lecturas importadas por CSV, ajustes y recordatorios (base, sin interfaz todavía).
+- **Correcciones**: 3 nombres con mayúsculas que rompían el build en Linux/CI, y `Chatbot.css` (en v1.3 tenía otros nombres de clase y el chat perdía su estilo).
+
+### Dónde se editan los valores manuales
+- `src/config/appRules.ts`: mínimo de lecturas, tendencia, alertas críticas, sugerencias de mood.
+- `src/moods/moods.ts`: colores, ritmo y textos de cada mood.
+- `src/exercises/wger.ts`: dirección de la API de ejercicios (`WGER_BASE`).
+
+Comandos: `npm ci`, `npm run dev`, `npm run lint`, `npm test`, `npm run build`.
+Pendiente conocido: la fecha de la barra superior es un texto fijo.

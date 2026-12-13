@@ -5,14 +5,22 @@ import { LibelulaConfirmBadge } from '../LibelulaConfirmBadge'
 import { GlucoseCsvImporter } from '../GlucoseCsvImporter/GlucoseCsvImporter'
 import './Chatbot.css'
 
-const SUGGESTED_PROMPTS = [
-  'Resumen de mis registros de hoy',
-  'Quiero cargar los datos',
-  'Revisar tendencia reciente',
-]
-
-function isImportIntent(text) {
+export function isImportIntent(text) {
   return /(cargar|importar|csv|glucometro|glucómetro|subir.*datos|cargar.*datos)/i.test(text)
+}
+
+const IMPORT_TEXT = 'Aquí tienes la tarjeta para cargar tus lecturas desde un archivo CSV:'
+
+// onSendMessage(texto, meta) puede devolver: un texto, una respuesta { text, options, showImporter }
+// o una lista de respuestas. meta = { optionId } cuando el usuario pulsa un botón de respuesta.
+function normalizeReplies(reply, userText) {
+  if (Array.isArray(reply)) return reply.filter((r) => r && r.text)
+  if (reply && typeof reply === 'object' && reply.text) return [reply]
+  if (typeof reply === 'string' && reply) return [{ text: reply }]
+  if (isImportIntent(userText)) return [{ text: IMPORT_TEXT, showImporter: true }]
+  return [
+    { text: `Recibí tu consulta sobre "${userText}". ¿Quieres que lo guarde o lo revisemos en detalle?` },
+  ]
 }
 
 export function Chatbot({
@@ -21,29 +29,28 @@ export function Chatbot({
   existingReadings = [],
   onImportReadings,
   onSendMessage,
-  onSaveSummary,
+  savedSignal = 0, // cambia cada vez que algo se guardó de verdad: muestra la insignia
+  welcome = null, // { text, node, options }: lo primero que dice Libélula tras la animación inicial
+  headerExtra = null, // por ejemplo el cambio rápido de mood
 }) {
   const [messages, setMessages] = useState(initialMessages)
   const [inputValue, setInputValue] = useState('')
   const [isBotTyping, setIsBotTyping] = useState(false)
   const [showConfirm, setShowConfirm] = useState(false)
-  const [showSuggestions, setShowSuggestions] = useState(false)
 
   const feedRef = useRef(null)
   const inputRef = useRef(null)
   const replyTimeoutRef = useRef(null)
-  const confirmTimeoutRef = useRef(null)
+  const welcomeRef = useRef(welcome)
 
   useEffect(() => {
-    if (!readyToAnimate || messages.length > 0) {
-      setShowSuggestions(false)
-    }
-  }, [readyToAnimate, messages.length])
+    welcomeRef.current = welcome
+  }, [welcome])
 
   useEffect(() => {
     const el = feedRef.current
-    if (!el) return
-    el.scrollTo({ top: el.scrollHeight, behavior: 'smooth' })
+    if (!el || typeof el.scrollTo !== 'function') return
+    el.scrollTo({ top: el.scrollHeight, behavior: 'auto' })
   }, [messages, isBotTyping])
 
   useEffect(() => {
@@ -52,36 +59,47 @@ export function Chatbot({
     }
   }, [isBotTyping])
 
+  // La insignia solo aparece cuando algo se guardó en el dispositivo
+  useEffect(() => {
+    if (!savedSignal) return undefined
+    setShowConfirm(true)
+    const t = setTimeout(() => setShowConfirm(false), 2400)
+    return () => clearTimeout(t)
+  }, [savedSignal])
+
   useEffect(() => {
     return () => {
       if (replyTimeoutRef.current) clearTimeout(replyTimeoutRef.current)
-      if (confirmTimeoutRef.current) clearTimeout(confirmTimeoutRef.current)
     }
   }, [])
 
+  // Termina la animación inicial: Libélula presenta el resumen dentro de la conversación
   const handleFlightComplete = useCallback(() => {
-    setShowSuggestions(true)
+    const w = welcomeRef.current
+    if (!w) return
+    setMessages((prev) =>
+      prev.length > 0
+        ? prev
+        : [{ id: 'welcome', sender: 'bot', text: w.text || 'Resumen de hoy', node: w.node, options: w.options }],
+    )
   }, [])
 
-  const triggerReply = async (userText) => {
+  const triggerReply = async (userText, meta) => {
     setIsBotTyping(true)
-    const wantsImport = isImportIntent(userText)
 
     if (typeof onSendMessage === 'function') {
       try {
-        const externalReply = await onSendMessage(userText)
+        const replies = normalizeReplies(await onSendMessage(userText, meta), userText)
+        const stamp = Date.now()
         setMessages((prev) => [
           ...prev,
-          {
-            id: `bot-${Date.now()}`,
+          ...replies.map((r, i) => ({
+            id: `bot-${stamp}-${i}`,
             sender: 'bot',
-            text:
-              externalReply ||
-              (wantsImport
-                ? 'Aquí tienes la tarjeta para cargar tus lecturas desde un archivo CSV:'
-                : `Recibí tu consulta sobre "${userText}". ¿Quieres que lo guarde o lo revisemos en detalle?`),
-            showImporter: wantsImport,
-          },
+            text: r.text,
+            options: r.options,
+            showImporter: !!r.showImporter,
+          })),
         ])
       } catch {
         setMessages((prev) => [
@@ -100,14 +118,13 @@ export function Chatbot({
     }
 
     replyTimeoutRef.current = setTimeout(() => {
+      const wantsImport = isImportIntent(userText)
       setMessages((prev) => [
         ...prev,
         {
           id: `bot-${Date.now()}`,
           sender: 'bot',
-          text: wantsImport
-            ? 'Aquí tienes la tarjeta para cargar tus lecturas desde un archivo CSV:'
-            : `Analicé "${userText}". Todo listo para continuar cuando quieras.`,
+          text: wantsImport ? IMPORT_TEXT : `Analicé "${userText}". Todo listo para continuar cuando quieras.`,
           showImporter: wantsImport,
         },
       ])
@@ -120,39 +137,17 @@ export function Chatbot({
     const trimmed = inputValue.trim()
     if (!trimmed || isBotTyping) return
 
-    const userMsg = {
-      id: `user-${Date.now()}`,
-      sender: 'user',
-      text: trimmed,
-    }
-
-    setMessages((prev) => [...prev, userMsg])
+    setMessages((prev) => [...prev, { id: `user-${Date.now()}`, sender: 'user', text: trimmed }])
     setInputValue('')
     triggerReply(trimmed)
   }
 
-  const handleSuggestion = (promptText) => {
+  // Botón de respuesta rápida: se muestra como mensaje del usuario y se envía su id
+  const handleOption = (option) => {
     if (isBotTyping) return
-    const userMsg = {
-      id: `user-${Date.now()}`,
-      sender: 'user',
-      text: promptText,
-    }
-    setMessages((prev) => [...prev, userMsg])
-    triggerReply(promptText)
+    setMessages((prev) => [...prev, { id: `user-${Date.now()}`, sender: 'user', text: option.label }])
+    triggerReply(option.label, { optionId: option.id })
     inputRef.current?.focus()
-  }
-
-  const handleSaveLast = () => {
-    if (messages.length === 0) return
-    if (typeof onSaveSummary === 'function') {
-      onSaveSummary(messages)
-    }
-    setShowConfirm(true)
-    if (confirmTimeoutRef.current) clearTimeout(confirmTimeoutRef.current)
-    confirmTimeoutRef.current = setTimeout(() => {
-      setShowConfirm(false)
-    }, 2400)
   }
 
   return (
@@ -162,61 +157,49 @@ export function Chatbot({
           <h2>Asistente</h2>
           <p>Consulta tus registros o pide ayuda rápida</p>
         </div>
+
         <div className="chat-header-actions">
-          <LibelulaConfirmBadge
-            visible={showConfirm}
-            message="Conversación guardada"
-          />
-          {messages.length > 0 && (
-            <button
-              type="button"
-              className="secondary-button small-button"
-              onClick={handleSaveLast}
-            >
-              Guardar nota
-            </button>
-          )}
+          {headerExtra}
+          <LibelulaConfirmBadge visible={showConfirm} message="Guardado en tu dispositivo" />
         </div>
       </div>
 
       <div className="chat-feed" ref={feedRef}>
         {messages.length === 0 ? (
           <div className="chat-empty-wrap">
-            <LibelulaEmptyState
-              startFlight={readyToAnimate}
-              onFlightComplete={handleFlightComplete}
-            />
-
-            <div
-              className={`chat-suggestions ${showSuggestions ? 'is-visible' : ''}`}
-              aria-hidden={!showSuggestions}
-            >
-              
-            </div>
+            <LibelulaEmptyState startFlight={readyToAnimate} onFlightComplete={handleFlightComplete} />
           </div>
         ) : (
           <div className="chat-messages" role="log" aria-live="polite">
-            {messages.map((msg) => (
+            {messages.map((msg, index) => (
               <div
                 key={msg.id}
-                className={`chat-bubble ${msg.sender === 'user' ? 'is-user' : 'is-bot'}`}
+                className={`chat-bubble ${msg.sender === 'user' ? 'is-user' : 'is-bot'} ${msg.node ? 'has-node' : ''}`}
               >
-                <span>{msg.text}</span>
+                {msg.node ? msg.node : <span>{msg.text}</span>}
+
                 {msg.sender === 'bot' && msg.showImporter && (
-                  <GlucoseCsvImporter
-                    existingReadings={existingReadings}
-                    onImportReadings={onImportReadings}
-                  />
+                  <GlucoseCsvImporter existingReadings={existingReadings} onImportReadings={onImportReadings} />
                 )}
+
+                {msg.sender === 'bot' &&
+                  msg.options?.length > 0 &&
+                  index === messages.length - 1 &&
+                  !isBotTyping && (
+                    <div className="chat-options">
+                      {msg.options.map((option) => (
+                        <button key={option.id} type="button" className="chat-option" onClick={() => handleOption(option)}>
+                          {option.label}
+                        </button>
+                      ))}
+                    </div>
+                  )}
               </div>
             ))}
 
             {isBotTyping && (
               <div className="chat-typing-row">
-                <LibelulaChatStatus
-                  isTyping={true}
-                  text="Libélula está pensando..."
-                />
+                <LibelulaChatStatus isTyping={true} text="Libélula está pensando..." />
               </div>
             )}
           </div>
@@ -234,11 +217,7 @@ export function Chatbot({
           disabled={isBotTyping}
           aria-label="Mensaje para el asistente"
         />
-        <button
-          type="submit"
-          className="primary-button small-button"
-          disabled={!inputValue.trim() || isBotTyping}
-        >
+        <button type="submit" className="primary-button small-button" disabled={!inputValue.trim() || isBotTyping}>
           Enviar
         </button>
       </form>

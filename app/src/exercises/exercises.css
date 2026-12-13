@@ -1,0 +1,13 @@
+.exercises-page { display: flex; flex-direction: column; gap: 16px; }
+.ex-search { display: flex; flex-direction: column; gap: 6px; font-size: 12px; color: var(--muted); }
+.ex-search input { min-height: 46px; padding: 0 14px; border-radius: 12px; border: 1px solid var(--line); background: var(--surface); color: var(--text); font-size: 14px; }
+.ex-meta { font-size: 12px; color: var(--muted); margin: 0; }
+.ex-error { margin: 0; padding: 10px 12px; border-radius: 10px; font-size: 12px; background: var(--amber-soft); border: 1px solid var(--amber); color: var(--text); }
+.ex-list { list-style: none; margin: 0; padding: 0; display: grid; grid-template-columns: repeat(auto-fill, minmax(240px, 1fr)); gap: 10px; }
+.ex-list button { width: 100%; display: flex; flex-direction: column; gap: 2px; text-align: left; padding: 12px 14px; border: 1px solid var(--line); border-radius: 12px; background: var(--surface); color: var(--text); cursor: pointer; }
+.ex-list button:hover { border-color: var(--teal); background: var(--teal-soft); }
+.ex-list small { color: var(--muted); font-size: 11px; }
+.ex-card { display: flex; flex-direction: column; gap: 10px; padding: 20px; border: 1px solid var(--line); border-radius: 16px; background: var(--surface); }
+.ex-card h2 { margin: 4px 0 0; font-size: 22px; }
+.ex-card h3 { margin: 8px 0 0; font-size: 13px; }
+.ex-howto { margin: 0; white-space: pre-wrap; line-height: 1.6; font-size: 14px; }

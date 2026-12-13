@@ -1,0 +1,24 @@
+.space-page { display: flex; flex-direction: column; gap: 18px; }
+.space-tabs { display: inline-flex; gap: 4px; padding: 4px; border: 1px solid var(--line); border-radius: 999px; background: var(--surface-soft); align-self: flex-start; }
+.space-tabs button { border: 0; background: transparent; color: var(--muted); padding: 8px 18px; border-radius: 999px; font-size: 13px; font-weight: 700; cursor: pointer; }
+.space-tabs button.is-active { background: var(--surface); color: var(--text); box-shadow: 0 1px 4px rgba(0,0,0,.08); }
+.space-stack { display: flex; flex-direction: column; gap: 14px; }
+.space-section { padding: 18px 20px; border: 1px solid var(--line); border-radius: 16px; background: var(--surface); display: flex; flex-direction: column; gap: 12px; }
+.space-section h2 { margin: 0; font-size: 15px; }
+.space-profile { display: flex; align-items: center; gap: 12px; }
+.space-profile p, .space-note { margin: 2px 0 0; font-size: 12px; color: var(--muted); line-height: 1.55; }
+.space-fieldset { border: 1px solid var(--line); border-radius: 12px; padding: 10px 14px; display: flex; flex-direction: column; gap: 8px; font-size: 13px; }
+.space-fieldset legend { font-size: 12px; color: var(--muted); padding: 0 4px; }
+.space-dl { margin: 0; display: grid; grid-template-columns: auto 1fr; gap: 6px 16px; font-size: 13px; }
+.space-dl dt { color: var(--muted); } .space-dl dd { margin: 0; font-weight: 600; }
+.space-warn { margin: 0; padding: 10px 12px; border-radius: 10px; font-size: 12px; background: var(--amber-soft); border: 1px solid var(--amber); }
+.space-details { font-size: 12px; } .space-details code { font-size: 11px; background: var(--surface-soft); padding: 1px 5px; border-radius: 5px; }
+.space-list { margin: 0; padding-left: 18px; font-size: 13px; line-height: 1.7; }
+.mood-cards { display: grid; grid-template-columns: repeat(auto-fit, minmax(250px, 1fr)); gap: 14px; }
+.mood-card { display: flex; flex-direction: column; gap: 12px; padding: 16px; border: 1px solid var(--line); border-radius: 16px; background: var(--surface-soft); }
+.mood-card.is-active { border-color: var(--mood-color); box-shadow: 0 0 0 2px color-mix(in srgb, var(--mood-color) 35%, transparent); }
+.mood-card-head { display: flex; align-items: center; gap: 12px; }
+.mood-card-head h3 { margin: 0; font-size: 17px; } .mood-card-head p { margin: 0; font-size: 12px; color: var(--muted); }
+.mood-card dl { margin: 0; display: flex; flex-direction: column; gap: 2px; font-size: 12px; line-height: 1.5; }
+.mood-card dt { color: var(--muted); margin-top: 6px; } .mood-card dd { margin: 0; }
+.mood-card button { margin-top: auto; align-self: flex-start; }
