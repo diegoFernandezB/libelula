@@ -1,5 +1,6 @@
 .main-area {
   margin-left: 0;
+  min-height: 100vh;
   min-width: 0;
 }
 
@@ -10,8 +11,8 @@
   background: var(--surface);
   display: flex;
   align-items: center;
-  justify-content: flex-start;
-  gap: 12px;
+  justify-content: space-between;
+  gap: 14px;
   min-width: 0;
   box-sizing: border-box;
   position: relative;
@@ -23,7 +24,7 @@
   gap: 8px;
   flex: none;
   flex-shrink: 0;
-  margin-right: 6px;
+  margin-right: 4px;
   border: 0;
   background: transparent;
   color: var(--text);
@@ -33,10 +34,21 @@
   min-width: 0;
 }
 
+.topbar-brand .brand-logo {
+  width: 44px;
+  height: 29px;
+  display: inline-flex;
+  align-items: center;
+  justify-content: center;
+  flex: none;
+  flex-shrink: 0;
+}
+
 .topbar-brand strong {
   font-size: 17px;
   letter-spacing: -0.4px;
   white-space: nowrap;
+  color: var(--text);
 }
 
 .topbar-nav {
@@ -159,6 +171,15 @@
   color: var(--teal);
 }
 
+.topbar-end {
+  display: flex;
+  align-items: center;
+  justify-content: flex-end;
+  gap: 12px;
+  min-width: 0;
+  flex-shrink: 0;
+}
+
 .topbar-date {
   color: var(--muted);
   font-size: 12px;
@@ -166,7 +187,6 @@
   min-width: 0;
   overflow: hidden;
   text-overflow: ellipsis;
-  flex-shrink: 1;
 }
 
 .profile-button {
@@ -177,9 +197,10 @@
   border: 1px solid var(--line);
   background: var(--surface);
   color: var(--muted);
+  width: auto;
   min-width: 38px;
   height: 38px;
-  padding: 0 11px;
+  padding: 0 12px;
   border-radius: 10px;
   font-size: 12px;
   font-weight: 600;
@@ -199,12 +220,12 @@
   background: #f0edf6;
 }
 
-.back-bar {
-  padding-bottom: 0 !important;
-  padding-top: 20px !important;
+.page-content.back-bar {
+  padding-bottom: 0;
+  padding-top: 20px;
 }
 
-.back-bar + .page-content {
+.page-content.back-bar + .page-content {
   padding-top: 14px;
 }
 
@@ -219,10 +240,10 @@
   height: 16px;
 }
 
-@media (max-width: 1024px) {
+@media (max-width: 1080px) {
   .topbar {
     padding: 8px 18px;
-    gap: 8px;
+    gap: 10px;
   }
 
   .topbar-nav .nav-link.secondary-nav-item {
@@ -241,7 +262,7 @@
   }
 }
 
-@media (max-width: 820px) {
+@media (max-width: 960px) {
   .topbar-date {
     display: none;
   }
@@ -269,5 +290,6 @@
   .profile-button {
     padding: 0;
     width: 38px;
+    min-width: 38px;
   }
 }

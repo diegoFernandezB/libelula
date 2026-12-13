@@ -1,4 +1,4 @@
-import { useEffect, useMemo, useRef, useState } from 'react'
+import { useCallback, useEffect, useRef, useState } from 'react'
 // @ts-expect-error The JavaScript component currently has no TypeScript declaration.
 import { DragonflyAnimated } from './components/LibelulaAnimada/DragonflyAnimated'
 // @ts-expect-error The JavaScript component currently has no TypeScript declaration.
@@ -13,6 +13,8 @@ import { ExercisesPage } from './exercises/ExercisesPage'
 import { MySpacePage } from './space/MySpacePage'
 import { AppSettingsProvider } from './settings/AppSettingsProvider'
 import { useSettings } from './settings/settingsContext'
+import { useCloseOnOutsideOrEscape } from './hooks/useCloseOnOutsideOrEscape'
+import { useMealDraft, type FoodItem } from './hooks/useMealDraft'
 import './App.css'
 import './topbar.css'
 
@@ -26,21 +28,6 @@ type Page =
   | 'rapid'
   | 'meal'
 
-type FoodItem = {
-  id: number
-  name: string
-  portion: string
-  carbs: number | null
-  status: 'verified' | 'estimated' | 'confirmed' | 'pending'
-  confirmedByUser?: boolean
-}
-
-const initialFoods: FoodItem[] = [
-  { id: 1, name: 'Pan integral', portion: '2 rebanadas', carbs: 28, status: 'verified' },
-  { id: 2, name: 'Palta', portion: '½ unidad', carbs: 4, status: 'verified' },
-  { id: 3, name: 'Yogur natural', portion: '1 pote', carbs: 15, status: 'estimated' },
-]
-
 const navItems: { id: Page; label: string; icon: string; primary?: boolean }[] = [
   { id: 'home', label: 'Home', icon: 'home', primary: true },
   { id: 'foods', label: 'Alimentos', icon: 'utensils', primary: true },
@@ -50,7 +37,6 @@ const navItems: { id: Page; label: string; icon: string; primary?: boolean }[] =
 ]
 
 const overflowNavItems = navItems.filter((item) => !item.primary)
-
 const OWN_BACK: Page[] = ['home', 'rapid', 'meal']
 
 function formatTopbarDate(date: Date): string {
@@ -71,16 +57,37 @@ function App() {
   const [isBooting, setIsBooting] = useState(true)
   const [isLoading] = useState(false)
   const { readings: glucoseReadings, importReadings } = useGlucoseReadings()
-  const [foods, setFoods] = useState<FoodItem[]>(initialFoods)
-  const [showAddFood, setShowAddFood] = useState(false)
-  const [newFoodName, setNewFoodName] = useState('')
-  const [newFoodCarbs, setNewFoodCarbs] = useState('')
-  const [newFoodStatus, setNewFoodStatus] = useState<'verified' | 'estimated' | 'pending'>('pending')
-  const [correction, setCorrection] = useState('0')
-  const [mealNote, setMealNote] = useState('Almuerzo')
   const [todayLabel, setTodayLabel] = useState(() => formatTopbarDate(new Date()))
   const [moreOpen, setMoreOpen] = useState(false)
   const moreMenuRef = useRef<HTMLDivElement | null>(null)
+
+  const {
+    foods,
+    confirmedCarbs,
+    proposedCarbs,
+    showAddFood,
+    setShowAddFood,
+    closeAddFood,
+    newFoodName,
+    setNewFoodName,
+    newFoodCarbs,
+    setNewFoodCarbs,
+    newFoodStatus,
+    setNewFoodStatus,
+    correction,
+    setCorrection,
+    mealNote,
+    setMealNote,
+    addFood,
+    confirmEstimate,
+    removeFood,
+  } = useMealDraft()
+
+  const closeMoreMenu = useCallback(() => {
+    setMoreOpen(false)
+  }, [])
+
+  useCloseOnOutsideOrEscape(moreOpen, closeMoreMenu, moreMenuRef)
 
   useEffect(() => {
     const timer = window.setTimeout(() => {
@@ -98,29 +105,6 @@ function App() {
     return () => window.clearInterval(intervalId)
   }, [])
 
-  useEffect(() => {
-    if (!moreOpen) return
-
-    const handlePointerDown = (event: MouseEvent) => {
-      if (moreMenuRef.current && !moreMenuRef.current.contains(event.target as Node)) {
-        setMoreOpen(false)
-      }
-    }
-
-    const handleKeyDown = (event: KeyboardEvent) => {
-      if (event.key === 'Escape') {
-        setMoreOpen(false)
-      }
-    }
-
-    window.addEventListener('mousedown', handlePointerDown)
-    window.addEventListener('keydown', handleKeyDown)
-    return () => {
-      window.removeEventListener('mousedown', handlePointerDown)
-      window.removeEventListener('keydown', handleKeyDown)
-    }
-  }, [moreOpen])
-
   const prefersDark =
     typeof window !== 'undefined' &&
     window.matchMedia &&
@@ -129,74 +113,25 @@ function App() {
   const resolvedTheme: 'light' | 'dark' =
     theme === 'system' ? (prefersDark ? 'dark' : 'light') : theme
 
-  const confirmedCarbs = useMemo(
-    () =>
-      foods.reduce(
-        (sum, item) =>
-          sum +
-          ((item.status === 'verified' || item.status === 'confirmed') && item.carbs !== null
-            ? item.carbs
-            : 0),
-        0,
-      ),
-    [foods],
-  )
-  const proposedCarbs = useMemo(
-    () =>
-      foods.reduce(
-        (sum, item) =>
-          sum + (item.status === 'estimated' && item.carbs !== null ? item.carbs : 0),
-        0,
-      ),
-    [foods],
-  )
-
   const navigate = (next: Page) => {
-    setStack((cur) => (cur[cur.length - 1] === next ? cur : next === 'home' ? ['home'] : [...cur, next].slice(-12)))
-    setShowAddFood(false)
-    setMoreOpen(false)
+    setStack((cur) =>
+      cur[cur.length - 1] === next ? cur : next === 'home' ? ['home'] : [...cur, next].slice(-12),
+    )
+    closeAddFood()
+    closeMoreMenu()
   }
+
   const goTab = (next: Page) => {
     setStack(next === 'home' ? ['home'] : ['home', next])
-    setShowAddFood(false)
-    setMoreOpen(false)
+    closeAddFood()
+    closeMoreMenu()
   }
+
   const goBack = () => {
     setStack((cur) => (cur.length > 1 ? cur.slice(0, -1) : cur))
-    setShowAddFood(false)
-    setMoreOpen(false)
+    closeAddFood()
+    closeMoreMenu()
   }
-
-  const addFood = () => {
-    if (!newFoodName.trim()) return
-    const carbs = newFoodCarbs.trim() === '' ? null : Number(newFoodCarbs)
-    if (carbs !== null && (!Number.isFinite(carbs) || carbs < 0)) return
-    setFoods((current) => [
-      ...current,
-      {
-        id: Date.now(),
-        name: newFoodName.trim(),
-        portion: '1 porción',
-        carbs,
-        status: carbs === null ? 'pending' : newFoodStatus,
-      },
-    ])
-    setNewFoodName('')
-    setNewFoodCarbs('')
-    setNewFoodStatus('pending')
-    setShowAddFood(false)
-  }
-
-  const confirmEstimate = (id: number) => {
-    setFoods((current) =>
-      current.map((item) =>
-        item.id === id ? { ...item, status: 'confirmed', confirmedByUser: true } : item,
-      ),
-    )
-  }
-
-  const removeFood = (id: number) =>
-    setFoods((current) => current.filter((item) => item.id !== id))
 
   const isOverflowActive = overflowNavItems.some((item) => item.id === page)
 
@@ -206,9 +141,7 @@ function App() {
 
   return (
     <>
-      {isBooting && (
-        <DragonflyLoader theme={resolvedTheme} text="Iniciando..." />
-      )}
+      {isBooting && <DragonflyLoader theme={resolvedTheme} text="Iniciando..." />}
 
       <div className="app-shell" data-theme={theme} data-motion={motion}>
         <main className="main-area">
@@ -249,7 +182,7 @@ function App() {
                   aria-label="Más secciones"
                   title="Más secciones"
                 >
-                  <Icon>plus</Icon>
+                  <Icon>sliders</Icon>
                   <span>Más</span>
                   <span className="topbar-more-caret">{moreOpen ? '▴' : '▾'}</span>
                 </button>
@@ -274,18 +207,20 @@ function App() {
               </div>
             </nav>
 
-            <div className="topbar-date">{todayLabel}</div>
+            <div className="topbar-end">
+              <div className="topbar-date">{todayLabel}</div>
 
-            <button
-              type="button"
-              className={`icon-button profile-button ${page === 'space' ? 'active' : ''}`}
-              onClick={() => goTab('space')}
-              aria-label="Mi espacio"
-              title="Mi espacio"
-            >
-              <Icon>user</Icon>
-              <span className="profile-button-label">Mi espacio</span>
-            </button>
+              <button
+                type="button"
+                className={`icon-button profile-button ${page === 'space' ? 'active' : ''}`}
+                onClick={() => goTab('space')}
+                aria-label="Mi espacio"
+                title="Mi espacio"
+              >
+                <Icon>user</Icon>
+                <span className="profile-button-label">Mi espacio</span>
+              </button>
+            </div>
           </header>
 
           {!OWN_BACK.includes(page) && (
@@ -359,6 +294,7 @@ function App() {
               type="button"
               className={page === item.id ? 'active' : ''}
               onClick={() => goTab(item.id)}
+              title={item.label}
             >
               <Icon>{item.icon}</Icon>
               <span>{item.label}</span>
@@ -423,14 +359,13 @@ function RegisterPage({
         <div className="inline-notice">
           <strong>{selected}</strong>
           <span>Esta pantalla se incorporará en una siguiente iteración del prototipo.</span>
-          <button type="button" onClick={() => setSelected('')}>Cerrar</button>
+          <button type="button" onClick={() => setSelected('')}>
+            Cerrar
+          </button>
         </div>
       )}
 
-      <GlucoseCsvImporter
-        existingReadings={glucoseReadings}
-        onImportReadings={onImportGlucose}
-      />
+      <GlucoseCsvImporter existingReadings={glucoseReadings} onImportReadings={onImportGlucose} />
 
       {glucoseReadings.length > 0 && (
         <div className="event-list">
