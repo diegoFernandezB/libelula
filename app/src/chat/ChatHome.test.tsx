@@ -45,18 +45,20 @@ describe('Home = chat', () => {
     const user = userEvent.setup()
     mount()
     await user.click(await chip('Registrar glucemia'))
-    await (await feed()).findByText(/¿Cuál es tu glucemia en mg\/dL\?/) // el campo se habilita al terminar de responder
+    await (await feed()).findByText(/¿Cuál es tu glucemia en mg\/dL\?/)
     await send(user, '145')
     expect(await (await feed()).findByText('Glucemia 145 mg/dL registrada.')).toBeTruthy()
     expect(await screen.findByText('Guardado en tu dispositivo')).toBeTruthy()
     expect((await createChatStore().listOperations())[0].glucose?.valueMgDl).toBe(145)
   })
 
-  it('insulina y actividad dicen con honestidad que aún no existen y no guardan nada', async () => {
+  it('«Registrar insulina» orienta al registro o a la vista Registrar sin guardar en operaciones', async () => {
     const user = userEvent.setup()
     mount()
     await user.click(await chip('Registrar insulina'))
-    expect(await (await feed()).findByText(/próxima etapa, junto con la IOB/)).toBeTruthy()
+    expect(
+      await (await feed()).findByText(/Puedes registrar un evento de insulina aquí o abrir Registrar\./),
+    ).toBeTruthy()
     expect(await createChatStore().listOperations()).toHaveLength(0)
     expect(screen.queryByText('Guardado en tu dispositivo')).toBeNull()
   })
@@ -74,11 +76,10 @@ describe('Home = chat', () => {
     mount()
     await send(user, 'quiero ver el informe de la semana')
     expect(await (await feed()).findByText(/Glik .* puede servirte/, {}, wait)).toBeTruthy()
-    expect(screen.getByRole('radio', { name: 'Luk' }).getAttribute('aria-checked')).toBe('true') // no cambió solo
+    expect(screen.getByRole('radio', { name: 'Luk' }).getAttribute('aria-checked')).toBe('true')
     await user.click(await chip('Cambiar a Glik por hoy'))
     expect(await (await feed()).findByText(/uso Glik por hoy/)).toBeTruthy()
     expect(screen.getByRole('radio', { name: 'Glik' }).getAttribute('aria-checked')).toBe('true')
-    // el mood habitual no cambió: el cambio es temporal
     expect((await appDb.settings.get('mood'))?.value ?? 'luk').toBe('luk')
     expect((await appDb.settings.get('moodOverride'))?.value).toMatchObject({ mood: 'glik' })
   })
@@ -108,7 +109,7 @@ describe('Home = chat', () => {
     const user = userEvent.setup()
     mount([{ id: 'x', value: 55, unit: 'mg/dL', recordedAt: new Date().toISOString(), source: 'meter_import' }] as never[])
     const f = await feed()
-    expect(await f.findByText('⚠ Última glucemia 55 mg/dL: bajo 70.', {}, wait)).toBeTruthy() // Luk
+    expect(await f.findByText('⚠ Última glucemia 55 mg/dL: bajo 70.', {}, wait)).toBeTruthy()
     await user.click(screen.getByRole('radio', { name: 'Glik' }))
     expect(await screen.findByText('Resumen del día:')).toBeTruthy()
     expect(screen.getAllByRole('alert').some((a) => /55 mg\/dL/.test(a.textContent ?? ''))).toBe(true)

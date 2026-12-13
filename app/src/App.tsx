@@ -9,6 +9,15 @@ import { type GlucoseReading } from './utils/GlucoseCsvImporter'
 import { ChatHome } from './chat/ChatHome'
 import { Icon, PageHeading } from './components/ui'
 import { useGlucoseReadings } from './data/useGlucoseReadings'
+import {
+  useCareEvents,
+  type ActivityEvent,
+  type ActivityIntensity,
+  type InsulinEvent,
+  type InsulinKind,
+  type IobSummary,
+} from './data/useCareEvents'
+import { useCareParameters } from './data/useCareParameters'
 import { ExercisesPage } from './exercises/ExercisesPage'
 import { MySpacePage } from './space/MySpacePage'
 import { AppSettingsProvider } from './settings/AppSettingsProvider'
@@ -57,6 +66,23 @@ function App() {
   const [isBooting, setIsBooting] = useState(true)
   const [isLoading] = useState(false)
   const { readings: glucoseReadings, importReadings } = useGlucoseReadings()
+  const {
+    parameters: careParameters,
+    guardrails: careGuardrails,
+    calcCoreParams,
+    storageWarning: careParamsWarning,
+    saveParameters: saveCareParameters,
+    resetParameters: resetCareParameters,
+  } = useCareParameters()
+  const {
+    insulinEvents,
+    activityEvents,
+    iob,
+    addInsulinEvent,
+    addActivityEvent,
+    removeInsulinEvent,
+    removeActivityEvent,
+  } = useCareEvents(careParameters.iobDurationHours)
   const [todayLabel, setTodayLabel] = useState(() => formatTopbarDate(new Date()))
   const [moreOpen, setMoreOpen] = useState(false)
   const moreMenuRef = useRef<HTMLDivElement | null>(null)
@@ -240,6 +266,11 @@ function App() {
               onImportReadings={importReadings}
               onNavigate={navigate}
               theme={resolvedTheme}
+              iob={iob}
+              insulinEvents={insulinEvents}
+              activityEvents={activityEvents}
+              onAddInsulinEvent={addInsulinEvent}
+              onAddActivityEvent={addActivityEvent}
             />
           )}
           {page === 'register' && (
@@ -247,6 +278,13 @@ function App() {
               glucoseReadings={glucoseReadings}
               onImportGlucose={importReadings}
               onOpenRapid={() => navigate('rapid')}
+              iob={iob}
+              insulinEvents={insulinEvents}
+              activityEvents={activityEvents}
+              onAddInsulinEvent={addInsulinEvent}
+              onAddActivityEvent={addActivityEvent}
+              onRemoveInsulinEvent={removeInsulinEvent}
+              onRemoveActivityEvent={removeActivityEvent}
             />
           )}
           {page === 'rapid' && (
@@ -284,7 +322,17 @@ function App() {
           {page === 'foods' && <FoodsPage onOpenMeal={() => navigate('meal')} />}
           {page === 'analytics' && <AnalyticsPage />}
           {page === 'exercises' && <ExercisesPage />}
-          {page === 'space' && <MySpacePage onNavigate={navigate} />}
+          {page === 'space' && (
+            <MySpacePage
+              onNavigate={navigate}
+              careParameters={careParameters}
+              careGuardrails={careGuardrails}
+              calcCoreParams={calcCoreParams}
+              careParamsWarning={careParamsWarning}
+              onSaveCareParameters={saveCareParameters}
+              onResetCareParameters={resetCareParameters}
+            />
+          )}
         </main>
 
         <nav className="mobile-nav" aria-label="Navegación móvil">
@@ -310,15 +358,85 @@ function RegisterPage({
   glucoseReadings,
   onImportGlucose,
   onOpenRapid,
+  iob,
+  insulinEvents,
+  activityEvents,
+  onAddInsulinEvent,
+  onAddActivityEvent,
+  onRemoveInsulinEvent,
+  onRemoveActivityEvent,
 }: {
   glucoseReadings: GlucoseReading[]
   onImportGlucose: (readings: GlucoseReading[]) => void
   onOpenRapid: () => void
+  iob: IobSummary
+  insulinEvents: InsulinEvent[]
+  activityEvents: ActivityEvent[]
+  onAddInsulinEvent: (input: {
+    kind: InsulinKind
+    units: number
+    recordedAt?: string
+    note?: string
+  }) => InsulinEvent | null
+  onAddActivityEvent: (input: {
+    name: string
+    minutes: number
+    intensity: ActivityIntensity
+    recordedAt?: string
+    note?: string
+  }) => ActivityEvent | null
+  onRemoveInsulinEvent: (id: string) => void
+  onRemoveActivityEvent: (id: string) => void
 }) {
   const [selected, setSelected] = useState('')
+  const [activeForm, setActiveForm] = useState<'basal' | 'activity' | null>(null)
+  const [basalUnits, setBasalUnits] = useState('')
+  const [basalNote, setBasalNote] = useState('')
+  const [activityName, setActivityName] = useState('')
+  const [activityMinutes, setActivityMinutes] = useState('30')
+  const [activityIntensity, setActivityIntensity] = useState<ActivityIntensity>('moderate')
+  const [activityNote, setActivityNote] = useState('')
+
+  const handleSaveBasal = () => {
+    const parsed = Number(basalUnits)
+    if (!Number.isFinite(parsed) || parsed <= 0) return
+    onAddInsulinEvent({
+      kind: 'basal',
+      units: parsed,
+      note: basalNote,
+    })
+    setBasalUnits('')
+    setBasalNote('')
+    setActiveForm(null)
+  }
+
+  const handleSaveActivity = () => {
+    const mins = Number(activityMinutes)
+    if (!activityName.trim() || !Number.isFinite(mins) || mins <= 0) return
+    onAddActivityEvent({
+      name: activityName,
+      minutes: mins,
+      intensity: activityIntensity,
+      note: activityNote,
+    })
+    setActivityName('')
+    setActivityMinutes('30')
+    setActivityNote('')
+    setActiveForm(null)
+  }
+
   const actions = [
     { title: 'Glucemia', subtitle: 'Registrar una medición', icon: 'droplet', tone: 'glucose' },
-    { title: 'Insulina basal', subtitle: 'Registrar administración', icon: 'syringe', tone: 'basal' },
+    {
+      title: 'Insulina basal',
+      subtitle: 'Registrar administración',
+      icon: 'syringe',
+      tone: 'basal',
+      action: () => {
+        setSelected('')
+        setActiveForm((cur) => (cur === 'basal' ? null : 'basal'))
+      },
+    },
     {
       title: 'Insulina rápida',
       subtitle: 'Bolo alimentario y corrección en una operación',
@@ -326,9 +444,19 @@ function RegisterPage({
       tone: 'rapid',
       action: onOpenRapid,
     },
-    { title: 'Actividad', subtitle: 'Ejercicio y movimiento', icon: 'activity', tone: 'activity' },
+    {
+      title: 'Actividad',
+      subtitle: 'Ejercicio y movimiento',
+      icon: 'activity',
+      tone: 'activity',
+      action: () => {
+        setSelected('')
+        setActiveForm((cur) => (cur === 'activity' ? null : 'activity'))
+      },
+    },
     { title: 'Otros eventos', subtitle: 'Notas y acontecimientos', icon: 'plus', tone: 'other' },
   ]
+
   return (
     <div className="page-content narrow-content">
       <PageHeading
@@ -336,13 +464,37 @@ function RegisterPage({
         title="¿Qué quieres registrar?"
         description="Selecciona el tipo de registro para continuar."
       />
+
+      <div className="iob-card">
+        <div>
+          <span className="iob-label">INSULINA ACTIVA ESTIMADA (IOB)</span>
+          <strong>
+            {iob.valueU} <small>U</small>
+          </strong>
+          <p>{iob.honestNote}</p>
+        </div>
+        <div className="iob-visual">
+          <span>
+            Insulina: {insulinEvents.length} · Actividad: {activityEvents.length}
+          </span>
+          <small>Ventana IOB: {iob.durationHours} h</small>
+        </div>
+      </div>
+
       <div className="action-list">
         {actions.map((action) => (
           <button
             key={action.title}
             type="button"
             className="action-card"
-            onClick={() => (action.action ? action.action() : setSelected(action.title))}
+            onClick={() =>
+              action.action
+                ? action.action()
+                : (() => {
+                    setActiveForm(null)
+                    setSelected(action.title)
+                  })()
+            }
           >
             <span className={`action-icon ${action.tone}`}>
               <Icon>{action.icon}</Icon>
@@ -355,6 +507,111 @@ function RegisterPage({
           </button>
         ))}
       </div>
+
+      {activeForm === 'basal' && (
+        <div className="add-food-panel">
+          <h3>Registrar insulina basal</h3>
+          <label className="field-label" htmlFor="reg-basal-units">
+            Unidades (U)
+          </label>
+          <input
+            id="reg-basal-units"
+            className="text-input"
+            type="number"
+            min="0.1"
+            step="0.5"
+            placeholder="Ej. 12"
+            value={basalUnits}
+            onChange={(e) => setBasalUnits(e.target.value)}
+          />
+          <label className="field-label" htmlFor="reg-basal-note">
+            Nota (opcional)
+          </label>
+          <input
+            id="reg-basal-note"
+            className="text-input"
+            placeholder="Ej. Nocturna o matinal"
+            value={basalNote}
+            onChange={(e) => setBasalNote(e.target.value)}
+          />
+          <div className="panel-actions">
+            <button
+              type="button"
+              className="secondary-button"
+              onClick={() => setActiveForm(null)}
+            >
+              Cancelar
+            </button>
+            <button type="button" className="primary-button" onClick={handleSaveBasal}>
+              Guardar basal
+            </button>
+          </div>
+        </div>
+      )}
+
+      {activeForm === 'activity' && (
+        <div className="add-food-panel">
+          <h3>Registrar actividad</h3>
+          <label className="field-label" htmlFor="reg-activity-name">
+            Actividad
+          </label>
+          <input
+            id="reg-activity-name"
+            className="text-input"
+            placeholder="Ej. Caminata, bicicleta, entrenamiento"
+            value={activityName}
+            onChange={(e) => setActivityName(e.target.value)}
+          />
+          <label className="field-label" htmlFor="reg-activity-minutes">
+            Duración (minutos)
+          </label>
+          <input
+            id="reg-activity-minutes"
+            className="text-input"
+            type="number"
+            min="1"
+            step="1"
+            value={activityMinutes}
+            onChange={(e) => setActivityMinutes(e.target.value)}
+          />
+          <label className="field-label" htmlFor="reg-activity-intensity">
+            Intensidad
+          </label>
+          <select
+            id="reg-activity-intensity"
+            className="text-input"
+            value={activityIntensity}
+            onChange={(e) => setActivityIntensity(e.target.value as ActivityIntensity)}
+          >
+            <option value="low">Baja / suave</option>
+            <option value="moderate">Moderada</option>
+            <option value="high">Alta</option>
+          </select>
+          <label className="field-label" htmlFor="reg-activity-note">
+            Nota (opcional)
+          </label>
+          <input
+            id="reg-activity-note"
+            className="text-input"
+            placeholder="Ej. Antes de almorzar"
+            value={activityNote}
+            onChange={(e) => setActivityNote(e.target.value)}
+          />
+          <div className="panel-actions">
+            <button
+              type="button"
+              className="secondary-button"
+              onClick={() => setActiveForm(null)}
+            >
+              Cancelar
+            </button>
+            <button type="button" className="primary-button" onClick={handleSaveActivity}>
+              Guardar actividad
+            </button>
+          </div>
+        </div>
+      )}
+
       {selected && (
         <div className="inline-notice">
           <strong>{selected}</strong>
@@ -362,6 +619,66 @@ function RegisterPage({
           <button type="button" onClick={() => setSelected('')}>
             Cerrar
           </button>
+        </div>
+      )}
+
+      {insulinEvents.length > 0 && (
+        <div className="event-list">
+          {insulinEvents.map((item) => (
+            <div className="event-row" key={item.id}>
+              <span className="event-icon glucose">
+                <Icon>syringe</Icon>
+              </span>
+              <div>
+                <strong>
+                  Insulina {item.kind === 'rapid' ? 'rápida' : 'basal'}
+                  {item.note ? ` · ${item.note}` : ''}
+                </strong>
+                <small>{new Date(item.recordedAt).toLocaleString()}</small>
+              </div>
+              <b>{item.units} U</b>
+              <button
+                type="button"
+                className="mini-action remove"
+                onClick={() => onRemoveInsulinEvent(item.id)}
+                aria-label="Eliminar registro de insulina"
+                title="Eliminar"
+              >
+                ×
+              </button>
+            </div>
+          ))}
+        </div>
+      )}
+
+      {activityEvents.length > 0 && (
+        <div className="event-list">
+          {activityEvents.map((item) => (
+            <div className="event-row" key={item.id}>
+              <span className="event-icon meal">
+                <Icon>activity</Icon>
+              </span>
+              <div>
+                <strong>
+                  {item.name} ({item.minutes} min · {item.intensity})
+                </strong>
+                <small>
+                  {item.note ? `${item.note} · ` : ''}
+                  {new Date(item.recordedAt).toLocaleString()}
+                </small>
+              </div>
+              <b>{item.minutes} min</b>
+              <button
+                type="button"
+                className="mini-action remove"
+                onClick={() => onRemoveActivityEvent(item.id)}
+                aria-label="Eliminar registro de actividad"
+                title="Eliminar"
+              >
+                ×
+              </button>
+            </div>
+          ))}
         </div>
       )}
 

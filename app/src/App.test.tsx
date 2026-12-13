@@ -43,7 +43,10 @@ describe('App: navegación superior y botón Volver', () => {
     render(<App />)
     await user.click(await screen.findByRole('button', { name: 'Mi espacio' }, wait))
     expect(await screen.findByRole('button', { name: 'Volver' })).toBeTruthy()
-    for (const h of ['Perfil', 'Apariencia', 'Preferencias', 'Configuración']) expect(screen.getByRole('heading', { name: h })).toBeTruthy()
+    for (const h of ['Perfil', 'Apariencia', 'Preferencias']) {
+      expect(screen.getByRole('heading', { name: h })).toBeTruthy()
+    }
+    expect(screen.getByRole('tab', { name: 'Parámetros' })).toBeTruthy()
     await user.click(screen.getByRole('tab', { name: 'Moods' }))
     expect(await screen.findByRole('heading', { name: 'Libélula Moods' })).toBeTruthy()
     for (const m of ['Luk', 'Glik', 'Gluk']) expect(screen.getByRole('heading', { name: m })).toBeTruthy()

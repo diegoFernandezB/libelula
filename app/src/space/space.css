@@ -14,6 +14,11 @@
 .space-warn { margin: 0; padding: 10px 12px; border-radius: 10px; font-size: 12px; background: var(--amber-soft); border: 1px solid var(--amber); }
 .space-details { font-size: 12px; } .space-details code { font-size: 11px; background: var(--surface-soft); padding: 1px 5px; border-radius: 5px; }
 .space-list { margin: 0; padding-left: 18px; font-size: 13px; line-height: 1.7; }
+.space-form { display: flex; flex-direction: column; gap: 12px; }
+.space-grid { display: grid; grid-template-columns: repeat(auto-fit, minmax(170px, 1fr)); gap: 10px; }
+.space-field { display: flex; flex-direction: column; gap: 4px; font-size: 12px; color: var(--muted); }
+.space-actions { display: flex; flex-wrap: wrap; gap: 8px; }
+.space-guardrails { padding: 12px 14px; border: 1px solid var(--line); border-radius: 12px; background: var(--surface-soft); display: flex; flex-direction: column; gap: 8px; }
 .mood-cards { display: grid; grid-template-columns: repeat(auto-fit, minmax(250px, 1fr)); gap: 14px; }
 .mood-card { display: flex; flex-direction: column; gap: 12px; padding: 16px; border: 1px solid var(--line); border-radius: 16px; background: var(--surface-soft); }
 .mood-card.is-active { border-color: var(--mood-color); box-shadow: 0 0 0 2px color-mix(in srgb, var(--mood-color) 35%, transparent); }
