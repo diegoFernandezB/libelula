@@ -1,8 +1,9 @@
-import { useCallback, useEffect, useMemo, useRef, useState } from 'react'
+import { useEffect, useMemo, useRef, useState } from 'react'
 // @ts-expect-error Los componentes JavaScript no tienen declaración de TypeScript.
 import { Chatbot, isImportIntent } from '../components/Chatbot/Chatbot'
 // @ts-expect-error Los componentes JavaScript no tienen declaración de TypeScript.
 import { DragonflyLoader } from '../components/LibelulaLoader/DragonflyLoader'
+import { ChatDrawer } from '../components/ChatDrawer/ChatDrawer'
 import {
   MicroDialoguePanel,
   type MicroDialogueContextPayload,
@@ -15,7 +16,6 @@ import type {
   InsulinKind,
   IobSummary,
 } from '../data/useCareEvents'
-import { useCloseOnOutsideOrEscape } from '../hooks/useCloseOnOutsideOrEscape'
 import { MoodSwitcher } from '../moods/MoodSwitcher'
 import { MOODS, type MoodId } from '../moods/moods'
 import { detectContext, isCriticalGlucose, rejectionCooldown, suggestMood } from '../moods/suggest'
@@ -45,6 +45,10 @@ interface BotMessage {
 }
 
 type Reply2 = Reply & { showImporter?: boolean }
+type DrawerState =
+  | { kind: 'history' }
+  | { kind: 'routine'; topic: MicroDialogueTopic | null }
+  | null
 
 const QUICK: Reply['options'] = [
   { id: 'qa:glucose', label: 'Registrar glucemia' },
@@ -149,13 +153,11 @@ export function ChatHome({
   const [initial, setInitial] = useState<BotMessage[]>([])
   const [chatKey, setChatKey] = useState(0)
   const [loaded, setLoaded] = useState(false)
-  const [showHistory, setShowHistory] = useState(false)
+  const [drawer, setDrawer] = useState<DrawerState>(null)
   const [events, setEvents] = useState<OperationEvent[] | null>([])
   const [error, setError] = useState<string | null>(null)
   const [storageError, setStorageError] = useState<string | null>(null)
   const [savedSignal, setSavedSignal] = useState(0)
-  const [contextMenuOpen, setContextMenuOpen] = useState(false)
-  const [activeMicroDialogue, setActiveMicroDialogue] = useState<MicroDialogueTopic | null>(null)
   const [contextLogs, setContextLogs] = useState<string[]>([])
   const [quickKind, setQuickKind] = useState<InsulinKind>('rapid')
   const [quickUnits, setQuickUnits] = useState('')
@@ -164,14 +166,7 @@ export function ChatHome({
   const [quickActivityIntensity, setQuickActivityIntensity] = useState<ActivityIntensity>('moderate')
   const [showQuickInsulin, setShowQuickInsulin] = useState(false)
   const [showQuickActivity, setShowQuickActivity] = useState(false)
-  const contextMenuRef = useRef<HTMLDivElement | null>(null)
   const suggestedCount = useRef(0)
-
-  const closeContextMenu = useCallback(() => {
-    setContextMenuOpen(false)
-  }, [])
-
-  useCloseOnOutsideOrEscape(contextMenuOpen, closeContextMenu, contextMenuRef)
 
   const current = ops.find((o) => o.id === currentId) ?? null
   const ctx = (): Ctx => ({ now: new Date(), foods, others: ops.filter((o) => o.id !== currentId) })
@@ -199,7 +194,7 @@ export function ChatHome({
   }, [store])
 
   useEffect(() => {
-    if (!showHistory || !currentId) return
+    if (drawer?.kind !== 'history' || !currentId) return
     let cancelled = false
     store
       .getEvents(currentId)
@@ -212,7 +207,7 @@ export function ChatHome({
     return () => {
       cancelled = true
     }
-  }, [showHistory, currentId, store, current?.updatedAt])
+  }, [drawer?.kind, currentId, store, current?.updatedAt])
 
   async function persist(turn: Turn, userText: string | null, focus = true) {
     let saved = true
@@ -253,7 +248,7 @@ export function ChatHome({
     setChatKey((k) => k + 1)
   }
 
-  const openOp = ops.find((o) => o.status === 'open')
+  const openOp = ops.find((o) => o.id === currentId && o.status === 'open') ?? ops.find((o) => o.status === 'open')
   const welcome = {
     text: 'Resumen de hoy',
     node: <ChatSummary ops={ops} readings={readings} />,
@@ -265,9 +260,8 @@ export function ChatHome({
     ],
   }
 
-  const openContextTopic = (topic: MicroDialogueTopic) => {
-    setActiveMicroDialogue(topic)
-    setContextMenuOpen(false)
+  const openRoutineDrawer = (topic: MicroDialogueTopic | null) => {
+    setDrawer({ kind: 'routine', topic })
   }
 
   const handleMicroDialogueSubmit = (payload: MicroDialogueContextPayload) => {
@@ -283,7 +277,7 @@ export function ChatHome({
     parts.push(payload.onlyLog ? 'Solo registrado' : 'Contexto guardado')
 
     setContextLogs((prev) => [parts.join(' · '), ...prev].slice(0, 8))
-    setActiveMicroDialogue(null)
+    setDrawer(null)
   }
 
   const onSendMessage = async (
@@ -316,19 +310,15 @@ export function ChatHome({
       return [{ text: 'Listo, te llevo.' }]
     }
     if (id === 'md:menu') {
-      setContextMenuOpen(true)
+      openRoutineDrawer(null)
       return [
         {
-          text: 'Elige el contexto desde el chip desplegable «Alcohol / Comida fuera de rutina». Solo guardan contexto para tener data completa, sin modificar cálculos.',
-          options: [
-            { id: 'md:alcohol', label: 'Microdiálogo: Alcohol' },
-            { id: 'md:out_of_routine_meal', label: 'Microdiálogo: Comida fuera de rutina' },
-          ],
+          text: 'Abrí el panel lateral de Cambio de rutina para elegir Alcohol o Comida fuera de rutina sin alterar cálculos.',
         },
       ]
     }
     if (id === 'md:alcohol') {
-      openContextTopic('alcohol')
+      openRoutineDrawer('alcohol')
       return [
         {
           text: 'Abrí el microdiálogo de alcohol con chips de 1 toque y «Solo registrar». Los umbrales clínicos aún están pendientes de revisión del equipo.',
@@ -336,7 +326,7 @@ export function ChatHome({
       ]
     }
     if (id === 'md:out_of_routine_meal') {
-      openContextTopic('out_of_routine_meal')
+      openRoutineDrawer('out_of_routine_meal')
       return [
         {
           text: 'Abrí el microdiálogo de comida fuera de rutina para registrar contexto sin alterar cálculos.',
@@ -466,6 +456,8 @@ export function ChatHome({
   }
 
   const readOnly = !current || current.status !== 'open'
+  const selectedRoutineTopic: MicroDialogueTopic =
+    drawer?.kind === 'routine' && drawer.topic ? drawer.topic : 'alcohol'
 
   return (
     <div className="page-content chat-home">
@@ -480,45 +472,19 @@ export function ChatHome({
         <button
           type="button"
           className="secondary-button small-button"
-          onClick={() => setShowHistory((v) => !v)}
-          aria-expanded={showHistory}
+          onClick={() => setDrawer({ kind: 'history' })}
+          aria-expanded={drawer?.kind === 'history'}
         >
           Historial ({ops.length})
         </button>
-
-        <div className="topbar-more" style={{ display: 'inline-flex' }} ref={contextMenuRef}>
-          <button
-            type="button"
-            className="topbar-more-trigger"
-            aria-expanded={contextMenuOpen}
-            aria-haspopup="menu"
-            onClick={() => setContextMenuOpen((o) => !o)}
-          >
-            <span>Cambio de rutina</span>
-            <span className="topbar-more-caret">{contextMenuOpen ? '▴' : '▾'}</span>
-          </button>
-
-          {contextMenuOpen && (
-            <div className="topbar-more-menu" role="menu">
-              <button
-                type="button"
-                role="menuitem"
-                className={`topbar-more-item ${activeMicroDialogue === 'alcohol' ? 'active' : ''}`}
-                onClick={() => openContextTopic('alcohol')}
-              >
-                <span>Alcohol</span>
-              </button>
-              <button
-                type="button"
-                role="menuitem"
-                className={`topbar-more-item ${activeMicroDialogue === 'out_of_routine_meal' ? 'active' : ''}`}
-                onClick={() => openContextTopic('out_of_routine_meal')}
-              >
-                <span>Comida fuera de rutina</span>
-              </button>
-            </div>
-          )}
-        </div>
+        <button
+          type="button"
+          className="secondary-button small-button"
+          onClick={() => openRoutineDrawer('alcohol')}
+          aria-expanded={drawer?.kind === 'routine'}
+        >
+          Cambio de rutina
+        </button>
       </div>
 
       {iob && (
@@ -659,31 +625,68 @@ export function ChatHome({
         </div>
       )}
 
-      {activeMicroDialogue && (
-        <MicroDialoguePanel
-          topic={activeMicroDialogue}
-          onClose={() => setActiveMicroDialogue(null)}
-          onSubmitContext={handleMicroDialogueSubmit}
-        />
-      )}
-
-      {storageError && (
-        <p role="alert" className="op-warn">
-          {storageError}
-        </p>
-      )}
-      {showHistory && (
+      <ChatDrawer
+        open={drawer?.kind === 'history'}
+        title={`Historial (${ops.length})`}
+        onClose={() => setDrawer(null)}
+      >
         <OperationsPanel
           ops={ops}
           currentId={currentId}
           events={events}
           onSelect={(id) => {
             const op = ops.find((o) => o.id === id)
-            if (op) void show(op)
+            if (op) {
+              void show(op)
+              setDrawer(null)
+            }
           }}
           onClose={(id) => void closeById(id)}
           onReopen={(id) => void reopenById(id)}
         />
+      </ChatDrawer>
+
+      <ChatDrawer
+        open={drawer?.kind === 'routine'}
+        title="Cambio de rutina"
+        onClose={() => setDrawer(null)}
+      >
+        <div className="panel-actions" role="group" aria-label="Tipo de cambio de rutina">
+          <button
+            type="button"
+            className={
+              selectedRoutineTopic === 'alcohol'
+                ? 'primary-button small-button'
+                : 'secondary-button small-button'
+            }
+            onClick={() => openRoutineDrawer('alcohol')}
+          >
+            Alcohol
+          </button>
+          <button
+            type="button"
+            className={
+              selectedRoutineTopic === 'out_of_routine_meal'
+                ? 'primary-button small-button'
+                : 'secondary-button small-button'
+            }
+            onClick={() => openRoutineDrawer('out_of_routine_meal')}
+          >
+            Comida fuera de rutina
+          </button>
+        </div>
+
+        <MicroDialoguePanel
+          key={selectedRoutineTopic}
+          topic={selectedRoutineTopic}
+          onSubmitContext={handleMicroDialogueSubmit}
+        />
+      </ChatDrawer>
+
+      {storageError && (
+        <p role="alert" className="op-warn">
+          {storageError}
+        </p>
       )}
 
       {current && (

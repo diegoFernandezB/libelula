@@ -45,11 +45,9 @@ const TOPIC_COPY: Record<
 
 export function MicroDialoguePanel({
   topic,
-  onClose,
   onSubmitContext,
 }: {
   topic: MicroDialogueTopic
-  onClose: () => void
   onSubmitContext: (payload: MicroDialogueContextPayload) => void
 }) {
   const rule = CLINICAL_RULES.microDialogues[topic]
@@ -119,9 +117,6 @@ export function MicroDialoguePanel({
       </div>
 
       <div className="panel-actions">
-        <button type="button" className="secondary-button" onClick={onClose}>
-          Cerrar
-        </button>
         <button
           type="button"
           className="secondary-button"

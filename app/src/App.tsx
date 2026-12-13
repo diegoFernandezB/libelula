@@ -465,243 +465,245 @@ function RegisterPage({
         description="Selecciona el tipo de registro para continuar."
       />
 
-      <div className="iob-card">
-        <div>
-          <span className="iob-label">INSULINA ACTIVA ESTIMADA (IOB)</span>
-          <strong>
-            {iob.valueU} <small>U</small>
-          </strong>
-          <p>{iob.honestNote}</p>
-        </div>
-        <div className="iob-visual">
-          <span>
-            Insulina: {insulinEvents.length} · Actividad: {activityEvents.length}
-          </span>
-          <small>Ventana IOB: {iob.durationHours} h</small>
-        </div>
-      </div>
-
-      <div className="action-list">
-        {actions.map((action) => (
-          <button
-            key={action.title}
-            type="button"
-            className="action-card"
-            onClick={() =>
-              action.action
-                ? action.action()
-                : (() => {
-                    setActiveForm(null)
-                    setSelected(action.title)
-                  })()
-            }
-          >
-            <span className={`action-icon ${action.tone}`}>
-              <Icon>{action.icon}</Icon>
+      <div className="register-stack">
+        <div className="iob-card">
+          <div>
+            <span className="iob-label">INSULINA ACTIVA ESTIMADA (IOB)</span>
+            <strong>
+              {iob.valueU} <small>U</small>
+            </strong>
+            <p>{iob.honestNote}</p>
+          </div>
+          <div className="iob-visual">
+            <span>
+              Insulina: {insulinEvents.length} · Actividad: {activityEvents.length}
             </span>
-            <span className="action-copy">
-              <strong>{action.title}</strong>
-              <small>{action.subtitle}</small>
-            </span>
-            <span className="chevron">›</span>
-          </button>
-        ))}
-      </div>
-
-      {activeForm === 'basal' && (
-        <div className="add-food-panel">
-          <h3>Registrar insulina basal</h3>
-          <label className="field-label" htmlFor="reg-basal-units">
-            Unidades (U)
-          </label>
-          <input
-            id="reg-basal-units"
-            className="text-input"
-            type="number"
-            min="0.1"
-            step="0.5"
-            placeholder="Ej. 12"
-            value={basalUnits}
-            onChange={(e) => setBasalUnits(e.target.value)}
-          />
-          <label className="field-label" htmlFor="reg-basal-note">
-            Nota (opcional)
-          </label>
-          <input
-            id="reg-basal-note"
-            className="text-input"
-            placeholder="Ej. Nocturna o matinal"
-            value={basalNote}
-            onChange={(e) => setBasalNote(e.target.value)}
-          />
-          <div className="panel-actions">
-            <button
-              type="button"
-              className="secondary-button"
-              onClick={() => setActiveForm(null)}
-            >
-              Cancelar
-            </button>
-            <button type="button" className="primary-button" onClick={handleSaveBasal}>
-              Guardar basal
-            </button>
+            <small>Ventana IOB: {iob.durationHours} h</small>
           </div>
         </div>
-      )}
 
-      {activeForm === 'activity' && (
-        <div className="add-food-panel">
-          <h3>Registrar actividad</h3>
-          <label className="field-label" htmlFor="reg-activity-name">
-            Actividad
-          </label>
-          <input
-            id="reg-activity-name"
-            className="text-input"
-            placeholder="Ej. Caminata, bicicleta, entrenamiento"
-            value={activityName}
-            onChange={(e) => setActivityName(e.target.value)}
-          />
-          <label className="field-label" htmlFor="reg-activity-minutes">
-            Duración (minutos)
-          </label>
-          <input
-            id="reg-activity-minutes"
-            className="text-input"
-            type="number"
-            min="1"
-            step="1"
-            value={activityMinutes}
-            onChange={(e) => setActivityMinutes(e.target.value)}
-          />
-          <label className="field-label" htmlFor="reg-activity-intensity">
-            Intensidad
-          </label>
-          <select
-            id="reg-activity-intensity"
-            className="text-input"
-            value={activityIntensity}
-            onChange={(e) => setActivityIntensity(e.target.value as ActivityIntensity)}
-          >
-            <option value="low">Baja / suave</option>
-            <option value="moderate">Moderada</option>
-            <option value="high">Alta</option>
-          </select>
-          <label className="field-label" htmlFor="reg-activity-note">
-            Nota (opcional)
-          </label>
-          <input
-            id="reg-activity-note"
-            className="text-input"
-            placeholder="Ej. Antes de almorzar"
-            value={activityNote}
-            onChange={(e) => setActivityNote(e.target.value)}
-          />
-          <div className="panel-actions">
+        <div className="action-list">
+          {actions.map((action) => (
             <button
+              key={action.title}
               type="button"
-              className="secondary-button"
-              onClick={() => setActiveForm(null)}
+              className="action-card"
+              onClick={() =>
+                action.action
+                  ? action.action()
+                  : (() => {
+                      setActiveForm(null)
+                      setSelected(action.title)
+                    })()
+              }
             >
-              Cancelar
+              <span className={`action-icon ${action.tone}`}>
+                <Icon>{action.icon}</Icon>
+              </span>
+              <span className="action-copy">
+                <strong>{action.title}</strong>
+                <small>{action.subtitle}</small>
+              </span>
+              <span className="chevron">›</span>
             </button>
-            <button type="button" className="primary-button" onClick={handleSaveActivity}>
-              Guardar actividad
+          ))}
+        </div>
+
+        {activeForm === 'basal' && (
+          <div className="add-food-panel">
+            <h3>Registrar insulina basal</h3>
+            <label className="field-label" htmlFor="reg-basal-units">
+              Unidades (U)
+            </label>
+            <input
+              id="reg-basal-units"
+              className="text-input"
+              type="number"
+              min="0.1"
+              step="0.5"
+              placeholder="Ej. 12"
+              value={basalUnits}
+              onChange={(e) => setBasalUnits(e.target.value)}
+            />
+            <label className="field-label" htmlFor="reg-basal-note">
+              Nota (opcional)
+            </label>
+            <input
+              id="reg-basal-note"
+              className="text-input"
+              placeholder="Ej. Nocturna o matinal"
+              value={basalNote}
+              onChange={(e) => setBasalNote(e.target.value)}
+            />
+            <div className="panel-actions">
+              <button
+                type="button"
+                className="secondary-button"
+                onClick={() => setActiveForm(null)}
+              >
+                Cancelar
+              </button>
+              <button type="button" className="primary-button" onClick={handleSaveBasal}>
+                Guardar basal
+              </button>
+            </div>
+          </div>
+        )}
+
+        {activeForm === 'activity' && (
+          <div className="add-food-panel">
+            <h3>Registrar actividad</h3>
+            <label className="field-label" htmlFor="reg-activity-name">
+              Actividad
+            </label>
+            <input
+              id="reg-activity-name"
+              className="text-input"
+              placeholder="Ej. Caminata, bicicleta, entrenamiento"
+              value={activityName}
+              onChange={(e) => setActivityName(e.target.value)}
+            />
+            <label className="field-label" htmlFor="reg-activity-minutes">
+              Duración (minutos)
+            </label>
+            <input
+              id="reg-activity-minutes"
+              className="text-input"
+              type="number"
+              min="1"
+              step="1"
+              value={activityMinutes}
+              onChange={(e) => setActivityMinutes(e.target.value)}
+            />
+            <label className="field-label" htmlFor="reg-activity-intensity">
+              Intensidad
+            </label>
+            <select
+              id="reg-activity-intensity"
+              className="text-input"
+              value={activityIntensity}
+              onChange={(e) => setActivityIntensity(e.target.value as ActivityIntensity)}
+            >
+              <option value="low">Baja / suave</option>
+              <option value="moderate">Moderada</option>
+              <option value="high">Alta</option>
+            </select>
+            <label className="field-label" htmlFor="reg-activity-note">
+              Nota (opcional)
+            </label>
+            <input
+              id="reg-activity-note"
+              className="text-input"
+              placeholder="Ej. Antes de almorzar"
+              value={activityNote}
+              onChange={(e) => setActivityNote(e.target.value)}
+            />
+            <div className="panel-actions">
+              <button
+                type="button"
+                className="secondary-button"
+                onClick={() => setActiveForm(null)}
+              >
+                Cancelar
+              </button>
+              <button type="button" className="primary-button" onClick={handleSaveActivity}>
+                Guardar actividad
+              </button>
+            </div>
+          </div>
+        )}
+
+        {selected && (
+          <div className="inline-notice">
+            <strong>{selected}</strong>
+            <span>Esta pantalla se incorporará en una siguiente iteración del prototipo.</span>
+            <button type="button" onClick={() => setSelected('')}>
+              Cerrar
             </button>
           </div>
-        </div>
-      )}
+        )}
 
-      {selected && (
-        <div className="inline-notice">
-          <strong>{selected}</strong>
-          <span>Esta pantalla se incorporará en una siguiente iteración del prototipo.</span>
-          <button type="button" onClick={() => setSelected('')}>
-            Cerrar
-          </button>
-        </div>
-      )}
-
-      {insulinEvents.length > 0 && (
-        <div className="event-list">
-          {insulinEvents.map((item) => (
-            <div className="event-row" key={item.id}>
-              <span className="event-icon glucose">
-                <Icon>syringe</Icon>
-              </span>
-              <div>
-                <strong>
-                  Insulina {item.kind === 'rapid' ? 'rápida' : 'basal'}
-                  {item.note ? ` · ${item.note}` : ''}
-                </strong>
-                <small>{new Date(item.recordedAt).toLocaleString()}</small>
+        {insulinEvents.length > 0 && (
+          <div className="event-list">
+            {insulinEvents.map((item) => (
+              <div className="event-row" key={item.id}>
+                <span className="event-icon glucose">
+                  <Icon>syringe</Icon>
+                </span>
+                <div>
+                  <strong>
+                    Insulina {item.kind === 'rapid' ? 'rápida' : 'basal'}
+                    {item.note ? ` · ${item.note}` : ''}
+                  </strong>
+                  <small>{new Date(item.recordedAt).toLocaleString()}</small>
+                </div>
+                <b>{item.units} U</b>
+                <button
+                  type="button"
+                  className="mini-action remove"
+                  onClick={() => onRemoveInsulinEvent(item.id)}
+                  aria-label="Eliminar registro de insulina"
+                  title="Eliminar"
+                >
+                  ×
+                </button>
               </div>
-              <b>{item.units} U</b>
-              <button
-                type="button"
-                className="mini-action remove"
-                onClick={() => onRemoveInsulinEvent(item.id)}
-                aria-label="Eliminar registro de insulina"
-                title="Eliminar"
-              >
-                ×
-              </button>
-            </div>
-          ))}
-        </div>
-      )}
+            ))}
+          </div>
+        )}
 
-      {activityEvents.length > 0 && (
-        <div className="event-list">
-          {activityEvents.map((item) => (
-            <div className="event-row" key={item.id}>
-              <span className="event-icon meal">
-                <Icon>activity</Icon>
-              </span>
-              <div>
-                <strong>
-                  {item.name} ({item.minutes} min · {item.intensity})
-                </strong>
-                <small>
-                  {item.note ? `${item.note} · ` : ''}
-                  {new Date(item.recordedAt).toLocaleString()}
-                </small>
+        {activityEvents.length > 0 && (
+          <div className="event-list">
+            {activityEvents.map((item) => (
+              <div className="event-row" key={item.id}>
+                <span className="event-icon meal">
+                  <Icon>activity</Icon>
+                </span>
+                <div>
+                  <strong>
+                    {item.name} ({item.minutes} min · {item.intensity})
+                  </strong>
+                  <small>
+                    {item.note ? `${item.note} · ` : ''}
+                    {new Date(item.recordedAt).toLocaleString()}
+                  </small>
+                </div>
+                <b>{item.minutes} min</b>
+                <button
+                  type="button"
+                  className="mini-action remove"
+                  onClick={() => onRemoveActivityEvent(item.id)}
+                  aria-label="Eliminar registro de actividad"
+                  title="Eliminar"
+                >
+                  ×
+                </button>
               </div>
-              <b>{item.minutes} min</b>
-              <button
-                type="button"
-                className="mini-action remove"
-                onClick={() => onRemoveActivityEvent(item.id)}
-                aria-label="Eliminar registro de actividad"
-                title="Eliminar"
-              >
-                ×
-              </button>
-            </div>
-          ))}
-        </div>
-      )}
+            ))}
+          </div>
+        )}
 
-      <GlucoseCsvImporter existingReadings={glucoseReadings} onImportReadings={onImportGlucose} />
+        <GlucoseCsvImporter existingReadings={glucoseReadings} onImportReadings={onImportGlucose} />
 
-      {glucoseReadings.length > 0 && (
-        <div className="event-list">
-          {glucoseReadings.slice(0, 10).map((item) => (
-            <div className="event-row" key={item.id}>
-              <span className="event-icon glucose">
-                <Icon>droplet</Icon>
-              </span>
-              <div>
-                <strong>{item.context || 'Glucemia importada'}</strong>
-                <small>{new Date(item.recordedAt).toLocaleString()}</small>
+        {glucoseReadings.length > 0 && (
+          <div className="event-list">
+            {glucoseReadings.slice(0, 10).map((item) => (
+              <div className="event-row" key={item.id}>
+                <span className="event-icon glucose">
+                  <Icon>droplet</Icon>
+                </span>
+                <div>
+                  <strong>{item.context || 'Glucemia importada'}</strong>
+                  <small>{new Date(item.recordedAt).toLocaleString()}</small>
+                </div>
+                <b>
+                  {item.value} {item.unit}
+                </b>
               </div>
-              <b>
-                {item.value} {item.unit}
-              </b>
-            </div>
-          ))}
-        </div>
-      )}
+            ))}
+          </div>
+        )}
+      </div>
     </div>
   )
 }
