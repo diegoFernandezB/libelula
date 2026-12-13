@@ -6,7 +6,7 @@ import {
 
 export interface MicroDialogueContextPayload {
   topic: MicroDialogueTopic
-  selectedChip: string | null
+  selectedChips: string[]
   note: string
   onlyLog: boolean
 }
@@ -57,12 +57,18 @@ export function MicroDialoguePanel({
   const prompt = rule.prompt.trim() || copy.defaultPrompt
   const onlyLogLabel = rule.onlyLogLabel.trim() || 'Solo registrar'
 
-  const [selectedChip, setSelectedChip] = useState<string | null>(null)
+  const [selectedChips, setSelectedChips] = useState<string[]>([])
   const [note, setNote] = useState('')
+
+  const toggleChip = (chip: string) => {
+    setSelectedChips((cur) =>
+      cur.includes(chip) ? cur.filter((item) => item !== chip) : [...cur, chip],
+    )
+  }
 
   const buildPayload = (onlyLog: boolean): MicroDialogueContextPayload => ({
     topic,
-    selectedChip: onlyLog && !selectedChip ? chips[0] ?? null : selectedChip,
+    selectedChips: onlyLog && selectedChips.length === 0 && chips[0] ? [chips[0]] : selectedChips,
     note: note.trim(),
     onlyLog,
   })
@@ -75,16 +81,16 @@ export function MicroDialoguePanel({
 
       <div className="quick-grid">
         {chips.map((chip) => {
-          const active = selectedChip === chip
+          const active = selectedChips.includes(chip)
           return (
             <button
               key={chip}
               type="button"
-              className="secondary-button small-button"
+              className={`secondary-button small-button chip-toggle ${active ? 'selected' : ''}`}
               aria-pressed={active}
-              onClick={() => setSelectedChip((cur) => (cur === chip ? null : chip))}
+              onClick={() => toggleChip(chip)}
             >
-              <strong>{chip}</strong>
+              <strong>{active ? `✓ ${chip}` : chip}</strong>
             </button>
           )
         })}

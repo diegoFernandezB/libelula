@@ -272,7 +272,7 @@ export function ChatHome({
           ? 'Comida fuera de rutina'
           : 'Ejercicio'
     const parts = [topicLabel]
-    if (payload.selectedChip) parts.push(payload.selectedChip)
+    if (payload.selectedChips.length > 0) parts.push(payload.selectedChips.join(', '))
     if (payload.note) parts.push(`"${payload.note}"`)
     parts.push(payload.onlyLog ? 'Solo registrado' : 'Contexto guardado')
 
