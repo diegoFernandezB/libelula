@@ -10,20 +10,38 @@ export interface AppSettings {
   setTheme: (t: Theme) => void
   motion: Motion
   setMotion: (m: Motion) => void
-  mood: MoodId // mood activo (el de hoy, si aceptaste una sugerencia temporal; si no, el permanente)
-  baseMood: MoodId // mood permanente
-  moodToday: boolean // el mood activo es temporal, solo por hoy
-  setMood: (m: MoodId) => void // cambio manual: permanente
-  setMoodToday: (m: MoodId) => void // aceptar una sugerencia: solo por hoy
+  mood: MoodId
+  baseMood: MoodId
+  moodToday: boolean
+  setMood: (m: MoodId) => void
+  setMoodToday: (m: MoodId) => void
   cooldownUntil: Record<string, string>
   rejectSuggestion: (context: string, until: string) => void
+  profileName: string
+  setProfileName: (name: string) => void
+  profileAvatar: string | null
+  setProfileAvatar: (avatar: string | null) => void
   storageError: boolean
 }
 
 export const defaultSettings: AppSettings = {
-  loaded: false, theme: 'system', setTheme: () => {}, motion: 'system', setMotion: () => {},
-  mood: DEFAULT_MOOD, baseMood: DEFAULT_MOOD, moodToday: false, setMood: () => {}, setMoodToday: () => {},
-  cooldownUntil: {}, rejectSuggestion: () => {}, storageError: false,
+  loaded: false,
+  theme: 'system',
+  setTheme: () => {},
+  motion: 'system',
+  setMotion: () => {},
+  mood: DEFAULT_MOOD,
+  baseMood: DEFAULT_MOOD,
+  moodToday: false,
+  setMood: () => {},
+  setMoodToday: () => {},
+  cooldownUntil: {},
+  rejectSuggestion: () => {},
+  profileName: '',
+  setProfileName: () => {},
+  profileAvatar: null,
+  setProfileAvatar: () => {},
+  storageError: false,
 }
 
 export const SettingsContext = createContext<AppSettings>(defaultSettings)

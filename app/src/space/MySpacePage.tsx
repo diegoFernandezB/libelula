@@ -1,4 +1,4 @@
-import { useState } from 'react'
+import { useEffect, useRef, useState } from 'react'
 // @ts-expect-error El componente JavaScript no tiene declaración de TypeScript.
 import { DragonflyAnimated } from '../components/LibelulaAnimada/DragonflyAnimated'
 import { Icon, PageHeading } from '../components/ui'
@@ -34,6 +34,55 @@ const TAB_LABELS: Record<Tab, string> = {
   general: 'General',
   moods: 'Moods',
   parameters: 'Parámetros',
+}
+
+const MAX_AVATAR_BYTES = 4 * 1024 * 1024
+const AVATAR_SIZE_PX = 160
+
+function processAvatarFile(file: File): Promise<string> {
+  return new Promise((resolve, reject) => {
+    if (!file.type.startsWith('image/')) {
+      reject(new Error('Selecciona un archivo de imagen válido.'))
+      return
+    }
+    if (file.size > MAX_AVATAR_BYTES) {
+      reject(new Error('La imagen supera el tamaño máximo de 4 MB.'))
+      return
+    }
+
+    const reader = new FileReader()
+    reader.onerror = () => reject(new Error('No pude leer la imagen seleccionada.'))
+    reader.onload = () => {
+      const src = typeof reader.result === 'string' ? reader.result : ''
+      if (!src) {
+        reject(new Error('No pude procesar la imagen.'))
+        return
+      }
+
+      const img = new Image()
+      img.onerror = () => reject(new Error('No pude cargar la vista previa de la imagen.'))
+      img.onload = () => {
+        const canvas = document.createElement('canvas')
+        canvas.width = AVATAR_SIZE_PX
+        canvas.height = AVATAR_SIZE_PX
+        const ctx = canvas.getContext('2d')
+        if (!ctx) {
+          reject(new Error('No pude preparar la imagen en este dispositivo.'))
+          return
+        }
+
+        const side = Math.min(img.width, img.height)
+        const sx = Math.max(0, Math.floor((img.width - side) / 2))
+        const sy = Math.max(0, Math.floor((img.height - side) / 2))
+
+        ctx.clearRect(0, 0, AVATAR_SIZE_PX, AVATAR_SIZE_PX)
+        ctx.drawImage(img, sx, sy, side, side, 0, 0, AVATAR_SIZE_PX, AVATAR_SIZE_PX)
+        resolve(canvas.toDataURL('image/jpeg', 0.85))
+      }
+      img.src = src
+    }
+    reader.readAsDataURL(file)
+  })
 }
 
 export function MySpacePage({
@@ -79,7 +128,12 @@ export function MySpacePage({
         ))}
       </div>
       <div role="tabpanel" id={`panel-${tab}`} aria-labelledby={`tab-${tab}`}>
-        {tab === 'general' && <General onNavigate={onNavigate} onOpenParameters={() => setTab('parameters')} />}
+        {tab === 'general' && (
+          <General
+            onNavigate={onNavigate}
+            onOpenParameters={() => setTab('parameters')}
+          />
+        )}
         {tab === 'moods' && <Moods />}
         {tab === 'parameters' && (
           <ParametersTab
@@ -99,11 +153,93 @@ export function MySpacePage({
 
 function General({
   onNavigate,
+  onOpenParameters,
 }: {
   onNavigate?: (p: 'home' | 'register' | 'foods' | 'analytics' | 'exercises') => void
   onOpenParameters: () => void
 }) {
-  const { theme, setTheme, motion, setMotion, storageError } = useSettings()
+  const {
+    theme,
+    setTheme,
+    motion,
+    setMotion,
+    profileName,
+    setProfileName,
+    profileAvatar,
+    setProfileAvatar,
+    storageError,
+  } = useSettings()
+  const [isEditingName, setIsEditingName] = useState(false)
+  const [nameInput, setNameInput] = useState(profileName)
+  const [profileStatus, setProfileStatus] = useState<string | null>(null)
+  const [profileError, setProfileError] = useState<string | null>(null)
+  const nameInputRef = useRef<HTMLInputElement | null>(null)
+  const fileInputRef = useRef<HTMLInputElement | null>(null)
+
+  useEffect(() => {
+    if (!isEditingName) {
+      setNameInput(profileName)
+    }
+  }, [profileName, isEditingName])
+
+  useEffect(() => {
+    if (isEditingName) {
+      nameInputRef.current?.focus()
+    }
+  }, [isEditingName])
+
+  const openNameEditor = () => {
+    setProfileError(null)
+    setProfileStatus(null)
+    setNameInput(profileName)
+    setIsEditingName(true)
+  }
+
+  const cancelNameEditor = () => {
+    setNameInput(profileName)
+    setProfileError(null)
+    setIsEditingName(false)
+  }
+
+  const handleSaveName = (e: React.FormEvent) => {
+    e.preventDefault()
+    setProfileError(null)
+    const cleaned = nameInput.trim().slice(0, 40)
+    setProfileName(cleaned)
+    setIsEditingName(false)
+    setProfileStatus(
+      cleaned
+        ? `El chat te nombrará como ${cleaned}.`
+        : 'Nombre eliminado; el chat usará un trato neutro.',
+    )
+  }
+
+  const handleAvatarChange = async (e: React.ChangeEvent<HTMLInputElement>) => {
+    const file = e.target.files?.[0]
+    e.target.value = ''
+    if (!file) return
+    setProfileError(null)
+    setProfileStatus(null)
+    try {
+      const processed = await processAvatarFile(file)
+      setProfileAvatar(processed)
+      setProfileStatus('Foto de perfil guardada en este dispositivo.')
+    } catch (err) {
+      setProfileError(
+        err instanceof Error ? err.message : 'No pude actualizar la imagen de perfil.',
+      )
+    }
+  }
+
+  const handleRemoveAvatar = () => {
+    setProfileError(null)
+    setProfileAvatar(null)
+    setProfileStatus('Foto de perfil quitada.')
+  }
+
+  const hasName = profileName.trim().length > 0
+  const displayTitle = hasName ? profileName.trim() : 'Uso personal'
+  const nameActionLabel = hasName ? 'Cambiar nombre' : 'Agregar nombre'
 
   return (
     <div className="space-stack">
@@ -114,16 +250,123 @@ function General({
       )}
 
       <section className="space-section" aria-labelledby="s-perfil">
-        <h2 id="s-perfil">Perfil</h2>
-        <div className="space-profile">
-          <span className="avatar">
-            <Icon>user</Icon>
-          </span>
-          <div>
-            <strong>Uso personal</strong>
-            <p>Tus datos se guardan en este dispositivo.</p>
+        <div className="space-section-head">
+          <h2 id="s-perfil">Perfil</h2>
+          <span className="space-badge">Solo en este dispositivo</span>
+        </div>
+
+        <div className="space-profile-card">
+          <div className="space-profile-main">
+            {profileAvatar ? (
+              <img
+                src={profileAvatar}
+                alt={`Foto de perfil de ${displayTitle}`}
+                className="space-avatar-img"
+              />
+            ) : (
+              <span className="avatar">
+                <Icon>user</Icon>
+              </span>
+            )}
+            <div className="space-profile-meta">
+              <strong>{displayTitle}</strong>
+              <p>
+                {hasName
+                  ? `Trato en el chat: ${profileName.trim()}`
+                  : 'Sin nombre de trato configurado para el chat'}
+              </p>
+            </div>
+          </div>
+
+          <input
+            ref={fileInputRef}
+            type="file"
+            accept="image/png,image/jpeg,image/webp,image/gif"
+            aria-label="Seleccionar imagen de perfil"
+            style={{ display: 'none' }}
+            onChange={(e) => void handleAvatarChange(e)}
+          />
+
+          <div className="space-profile-actions">
+            {!isEditingName && (
+              <button
+                type="button"
+                className="secondary-button small-button"
+                aria-expanded={isEditingName}
+                onClick={openNameEditor}
+              >
+                {nameActionLabel}
+              </button>
+            )}
+            <button
+              type="button"
+              className="secondary-button small-button"
+              onClick={() => fileInputRef.current?.click()}
+            >
+              {profileAvatar ? 'Cambiar foto' : 'Subir foto'}
+            </button>
+            {profileAvatar && (
+              <button
+                type="button"
+                className="secondary-button small-button"
+                onClick={handleRemoveAvatar}
+              >
+                Quitar foto
+              </button>
+            )}
           </div>
         </div>
+
+        {isEditingName && (
+          <form
+            className="space-inline-form"
+            onSubmit={handleSaveName}
+            onKeyDown={(e) => {
+              if (e.key === 'Escape') {
+                e.preventDefault()
+                cancelNameEditor()
+              }
+            }}
+          >
+            <label className="space-field" htmlFor="profile-chat-name">
+              <span>Nombre para el chat</span>
+              <input
+                ref={nameInputRef}
+                id="profile-chat-name"
+                className="text-input"
+                type="text"
+                maxLength={40}
+                placeholder="Ej. Diego"
+                value={nameInput}
+                onChange={(e) => setNameInput(e.target.value)}
+              />
+            </label>
+            <div className="space-actions">
+              <button type="submit" className="primary-button small-button">
+                Guardar
+              </button>
+              <button
+                type="button"
+                className="secondary-button small-button"
+                onClick={cancelNameEditor}
+              >
+                Cancelar
+              </button>
+            </div>
+          </form>
+        )}
+
+        {profileError && (
+          <p role="alert" className="space-warn">
+            {profileError}
+          </p>
+        )}
+
+        {profileStatus && (
+          <p role="status" className="space-note">
+            {profileStatus}
+          </p>
+        )}
       </section>
 
       <section className="space-section" aria-labelledby="s-apariencia">
@@ -160,6 +403,14 @@ function General({
 
       <section className="space-section" aria-labelledby="s-prefs">
         <h2 id="s-prefs">Preferencias</h2>
+        <p className="space-note">
+          Recordatorio: todos los parámetros de cuidado (ICR, ISF, objetivo, metas por comida y
+          ventana de IOB) se modifican en la pestaña{' '}
+          <button type="button" className="text-button" onClick={onOpenParameters}>
+            Parámetros
+          </button>
+          .
+        </p>
         <dl className="space-dl">
           <dt>Idioma</dt>
           <dd>Español</dd>
