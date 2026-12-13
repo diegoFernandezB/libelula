@@ -1,28 +1,4 @@
-import { useEffect, useMemo, useState } from 'react'
-import {
-  Activity,
-  ChartLine,
-  Check,
-  ChevronRight,
-  Database,
-  Droplet,
-  Home,
-  Info,
-  Monitor,
-  Moon,
-  Palette,
-  Plus,
-  PlusCircle,
-  Settings,
-  SlidersHorizontal,
-  Sun,
-  Syringe,
-  Utensils,
-  UserRound,
-  type LucideIcon,
-} from 'lucide-react'
-// @ts-expect-error El componente JavaScript actualmente no tiene declaración de TypeScript.
-import { Chatbot } from './components/Chatbot/Chatbot'
+import { useCallback, useEffect, useRef, useState } from 'react'
 // @ts-expect-error The JavaScript component currently has no TypeScript declaration.
 import { DragonflyAnimated } from './components/LibelulaAnimada/DragonflyAnimated'
 // @ts-expect-error The JavaScript component currently has no TypeScript declaration.
@@ -30,7 +6,26 @@ import { DragonflyLoader } from './components/LibelulaLoader/DragonflyLoader'
 // @ts-expect-error El componente JavaScript actualmente no tiene declaración de TypeScript.
 import { GlucoseCsvImporter } from './components/GlucoseCsvImporter/GlucoseCsvImporter'
 import { type GlucoseReading } from './utils/GlucoseCsvImporter'
+import { ChatHome } from './chat/ChatHome'
+import { Icon, PageHeading } from './components/ui'
+import { useGlucoseReadings } from './data/useGlucoseReadings'
+import {
+  useCareEvents,
+  type ActivityEvent,
+  type ActivityIntensity,
+  type InsulinEvent,
+  type InsulinKind,
+  type IobSummary,
+} from './data/useCareEvents'
+import { useCareParameters } from './data/useCareParameters'
+import { ExercisesPage } from './exercises/ExercisesPage'
+import { MySpacePage } from './space/MySpacePage'
+import { AppSettingsProvider } from './settings/AppSettingsProvider'
+import { useSettings } from './settings/settingsContext'
+import { useCloseOnOutsideOrEscape } from './hooks/useCloseOnOutsideOrEscape'
+import { useMealDraft, type FoodItem } from './hooks/useMealDraft'
 import './App.css'
+import './topbar.css'
 
 type Page =
   | 'home'
@@ -38,82 +33,102 @@ type Page =
   | 'foods'
   | 'analytics'
   | 'space'
-  | 'settings'
+  | 'exercises'
   | 'rapid'
   | 'meal'
 
-type FoodItem = {
-  id: number
-  name: string
-  portion: string
-  carbs: number | null
-  status: 'verified' | 'estimated' | 'confirmed' | 'pending'
-  confirmedByUser?: boolean
-}
-
-const initialFoods: FoodItem[] = [
-  { id: 1, name: 'Pan integral', portion: '2 rebanadas', carbs: 28, status: 'verified' },
-  { id: 2, name: 'Palta', portion: '½ unidad', carbs: 4, status: 'verified' },
-  { id: 3, name: 'Yogur natural', portion: '1 pote', carbs: 15, status: 'estimated' },
+const navItems: { id: Page; label: string; icon: string; primary?: boolean }[] = [
+  { id: 'home', label: 'Home', icon: 'home', primary: true },
+  { id: 'foods', label: 'Alimentos', icon: 'utensils', primary: true },
+  { id: 'register', label: 'Registrar', icon: 'plus-circle', primary: true },
+  { id: 'analytics', label: 'Analítica', icon: 'chart', primary: false },
+  { id: 'exercises', label: 'Ejercicios', icon: 'dumbbell', primary: false },
 ]
 
-const navItems: { id: Page; label: string; icon: string }[] = [
-  { id: 'home', label: 'Home', icon: 'home' },
-  { id: 'register', label: 'Registrar', icon: 'plus-circle' },
-  { id: 'foods', label: 'Alimentos', icon: 'utensils' },
-  { id: 'analytics', label: 'Analítica', icon: 'chart' },
-]
+const overflowNavItems = navItems.filter((item) => !item.primary)
+const OWN_BACK: Page[] = ['home', 'rapid', 'meal']
 
-const iconMap: Record<string, LucideIcon> = {
-  home: Home,
-  'plus-circle': PlusCircle,
-  utensils: Utensils,
-  chart: ChartLine,
-  user: UserRound,
-  droplet: Droplet,
-  syringe: Syringe,
-  activity: Activity,
-  plus: Plus,
-  chevron: ChevronRight,
-  settings: Settings,
-  palette: Palette,
-  sliders: SlidersHorizontal,
-  database: Database,
-  info: Info,
-  moon: Moon,
-  sun: Sun,
-  monitor: Monitor,
-  check: Check,
-}
+function formatTopbarDate(date: Date): string {
+  const formatted = new Intl.DateTimeFormat('es-CL', {
+    weekday: 'long',
+    day: 'numeric',
+    month: 'long',
+    year: 'numeric',
+  }).format(date)
 
-function Icon({ children, className = '' }: { children: React.ReactNode; className?: string }) {
-  const LucideIconComponent = iconMap[String(children)] || Info
-  return (
-    <span className={`icon ${className}`} aria-hidden="true">
-      <LucideIconComponent size={20} strokeWidth={1.7} />
-    </span>
-  )
+  return formatted.charAt(0).toUpperCase() + formatted.slice(1)
 }
 
 function App() {
-  const [page, setPage] = useState<Page>('home')
-  const [theme, setTheme] = useState<'system' | 'light' | 'dark'>('system')
+  const [stack, setStack] = useState<Page[]>(['home'])
+  const page = stack[stack.length - 1]
+  const { theme, motion } = useSettings()
   const [isBooting, setIsBooting] = useState(true)
   const [isLoading] = useState(false)
-  const [glucoseReadings, setGlucoseReadings] = useState<GlucoseReading[]>([])
-  const [foods, setFoods] = useState<FoodItem[]>(initialFoods)
-  const [showAddFood, setShowAddFood] = useState(false)
-  const [newFoodName, setNewFoodName] = useState('')
-  const [newFoodCarbs, setNewFoodCarbs] = useState('')
-  const [newFoodStatus, setNewFoodStatus] = useState<'verified' | 'estimated' | 'pending'>('pending')
-  const [correction, setCorrection] = useState('0')
-  const [mealNote, setMealNote] = useState('Almuerzo')
+  const { readings: glucoseReadings, importReadings } = useGlucoseReadings()
+  const {
+    parameters: careParameters,
+    guardrails: careGuardrails,
+    calcCoreParams,
+    storageWarning: careParamsWarning,
+    saveParameters: saveCareParameters,
+    resetParameters: resetCareParameters,
+  } = useCareParameters()
+  const {
+    insulinEvents,
+    activityEvents,
+    iob,
+    addInsulinEvent,
+    addActivityEvent,
+    removeInsulinEvent,
+    removeActivityEvent,
+  } = useCareEvents(careParameters.iobDurationHours)
+  const [todayLabel, setTodayLabel] = useState(() => formatTopbarDate(new Date()))
+  const [moreOpen, setMoreOpen] = useState(false)
+  const moreMenuRef = useRef<HTMLDivElement | null>(null)
+
+  const {
+    foods,
+    confirmedCarbs,
+    proposedCarbs,
+    showAddFood,
+    setShowAddFood,
+    closeAddFood,
+    newFoodName,
+    setNewFoodName,
+    newFoodCarbs,
+    setNewFoodCarbs,
+    newFoodStatus,
+    setNewFoodStatus,
+    correction,
+    setCorrection,
+    mealNote,
+    setMealNote,
+    addFood,
+    confirmEstimate,
+    removeFood,
+  } = useMealDraft()
+
+  const closeMoreMenu = useCallback(() => {
+    setMoreOpen(false)
+  }, [])
+
+  useCloseOnOutsideOrEscape(moreOpen, closeMoreMenu, moreMenuRef)
 
   useEffect(() => {
     const timer = window.setTimeout(() => {
       setIsBooting(false)
     }, 1600)
     return () => window.clearTimeout(timer)
+  }, [])
+
+  useEffect(() => {
+    const updateDate = () => {
+      setTodayLabel(formatTopbarDate(new Date()))
+    }
+
+    const intervalId = window.setInterval(updateDate, 60_000)
+    return () => window.clearInterval(intervalId)
   }, [])
 
   const prefersDark =
@@ -124,76 +139,27 @@ function App() {
   const resolvedTheme: 'light' | 'dark' =
     theme === 'system' ? (prefersDark ? 'dark' : 'light') : theme
 
-  const handleImportGlucose = (newReadings: GlucoseReading[]) => {
-    setGlucoseReadings((current) =>
-      [...newReadings, ...current].sort(
-        (a, b) => new Date(b.recordedAt).getTime() - new Date(a.recordedAt).getTime(),
-      ),
-    )
-  }
-
-  const latestGlucose = useMemo(
-    () => (glucoseReadings.length > 0 ? glucoseReadings[0] : null),
-    [glucoseReadings],
-  )
-
-  const confirmedCarbs = useMemo(
-    () =>
-      foods.reduce(
-        (sum, item) =>
-          sum +
-          ((item.status === 'verified' || item.status === 'confirmed') && item.carbs !== null
-            ? item.carbs
-            : 0),
-        0,
-      ),
-    [foods],
-  )
-  const proposedCarbs = useMemo(
-    () =>
-      foods.reduce(
-        (sum, item) =>
-          sum + (item.status === 'estimated' && item.carbs !== null ? item.carbs : 0),
-        0,
-      ),
-    [foods],
-  )
-
   const navigate = (next: Page) => {
-    setPage(next)
-    setShowAddFood(false)
-  }
-
-  const addFood = () => {
-    if (!newFoodName.trim()) return
-    const carbs = newFoodCarbs.trim() === '' ? null : Number(newFoodCarbs)
-    if (carbs !== null && (!Number.isFinite(carbs) || carbs < 0)) return
-    setFoods((current) => [
-      ...current,
-      {
-        id: Date.now(),
-        name: newFoodName.trim(),
-        portion: '1 porción',
-        carbs,
-        status: carbs === null ? 'pending' : newFoodStatus,
-      },
-    ])
-    setNewFoodName('')
-    setNewFoodCarbs('')
-    setNewFoodStatus('pending')
-    setShowAddFood(false)
-  }
-
-  const confirmEstimate = (id: number) => {
-    setFoods((current) =>
-      current.map((item) =>
-        item.id === id ? { ...item, status: 'confirmed', confirmedByUser: true } : item,
-      ),
+    setStack((cur) =>
+      cur[cur.length - 1] === next ? cur : next === 'home' ? ['home'] : [...cur, next].slice(-12),
     )
+    closeAddFood()
+    closeMoreMenu()
   }
 
-  const removeFood = (id: number) =>
-    setFoods((current) => current.filter((item) => item.id !== id))
+  const goTab = (next: Page) => {
+    setStack(next === 'home' ? ['home'] : ['home', next])
+    closeAddFood()
+    closeMoreMenu()
+  }
+
+  const goBack = () => {
+    setStack((cur) => (cur.length > 1 ? cur.slice(0, -1) : cur))
+    closeAddFood()
+    closeMoreMenu()
+  }
+
+  const isOverflowActive = overflowNavItems.some((item) => item.id === page)
 
   if (isLoading) {
     return <DragonflyLoader theme={resolvedTheme} text="Cargando..." />
@@ -201,82 +167,124 @@ function App() {
 
   return (
     <>
-      {isBooting && (
-        <DragonflyLoader theme={resolvedTheme} text="Iniciando..." />
-      )}
+      {isBooting && <DragonflyLoader theme={resolvedTheme} text="Iniciando..." />}
 
-      <div className="app-shell" data-theme={theme}>
-        <aside className="sidebar">
-          <button className="brand" onClick={() => navigate('home')} aria-label="Ir al inicio">
-            <span>
-              <strong>Libélula</strong>
-              <small>Tu registro diario</small>
-            </span>
-          </button>
-          <nav className="side-nav" aria-label="Navegación principal">
-            {navItems.map((item) => (
-              <button
-                key={item.id}
-                className={`nav-link ${page === item.id ? 'active' : ''}`}
-                onClick={() => navigate(item.id)}
-              >
-                <Icon>{item.icon}</Icon>
-                <span>{item.label}</span>
-              </button>
-            ))}
-          </nav>
-          <div className="sidebar-bottom">
-            <button
-              className={`profile-chip profile-trigger ${page === 'space' || page === 'settings' ? 'active' : ''}`}
-              onClick={() => navigate('space')}
-            >
-              <span className="avatar">
-                <Icon>user</Icon>
-              </span>
-              <span>
-                <strong>Mi espacio</strong>
-                <small>Uso personal</small>
-              </span>
-              <Icon>chevron</Icon>
-            </button>
-          </div>
-        </aside>
-
+      <div className="app-shell" data-theme={theme} data-motion={motion}>
         <main className="main-area">
           <header className="topbar">
             <button
-              className="mobile-brand brand-mobile-button"
-              onClick={() => navigate('home')}
+              type="button"
+              className="topbar-brand brand-mobile-button"
+              onClick={() => goTab('home')}
               aria-label="Ir a Home"
+              title="Ir a Home"
             >
               <DragonflyAnimated size={44} className="brand-logo" />
               <strong>Libélula</strong>
             </button>
-            <div className="topbar-date">Viernes, 4 de diciembre de 2026</div>
-            <button
-              className={`icon-button profile-button ${page === 'space' || page === 'settings' ? 'active' : ''}`}
-              onClick={() => navigate('space')}
-              aria-label="Mi espacio"
-            >
-              <Icon>user</Icon>
-            </button>
+
+            <nav className="topbar-nav" aria-label="Navegación principal">
+              {navItems.map((item) => (
+                <button
+                  key={item.id}
+                  type="button"
+                  className={`nav-link ${item.primary ? '' : 'secondary-nav-item'} ${page === item.id ? 'active' : ''}`}
+                  onClick={() => goTab(item.id)}
+                  aria-current={page === item.id ? 'page' : undefined}
+                  title={item.label}
+                >
+                  <Icon>{item.icon}</Icon>
+                  <span>{item.label}</span>
+                </button>
+              ))}
+
+              <div className="topbar-more" ref={moreMenuRef}>
+                <button
+                  type="button"
+                  className={`topbar-more-trigger ${isOverflowActive ? 'active' : ''}`}
+                  onClick={() => setMoreOpen((open) => !open)}
+                  aria-expanded={moreOpen}
+                  aria-haspopup="menu"
+                  aria-label="Más secciones"
+                  title="Más secciones"
+                >
+                  <Icon>sliders</Icon>
+                  <span>Más</span>
+                  <span className="topbar-more-caret">{moreOpen ? '▴' : '▾'}</span>
+                </button>
+
+                {moreOpen && (
+                  <div className="topbar-more-menu" role="menu" aria-label="Más secciones">
+                    {overflowNavItems.map((item) => (
+                      <button
+                        key={item.id}
+                        type="button"
+                        role="menuitem"
+                        className={`topbar-more-item ${page === item.id ? 'active' : ''}`}
+                        onClick={() => goTab(item.id)}
+                        aria-current={page === item.id ? 'page' : undefined}
+                      >
+                        <Icon>{item.icon}</Icon>
+                        <span>{item.label}</span>
+                      </button>
+                    ))}
+                  </div>
+                )}
+              </div>
+            </nav>
+
+            <div className="topbar-end">
+              <div className="topbar-date">{todayLabel}</div>
+
+              <button
+                type="button"
+                className={`icon-button profile-button ${page === 'space' ? 'active' : ''}`}
+                onClick={() => goTab('space')}
+                aria-label="Mi espacio"
+                title="Mi espacio"
+              >
+                <Icon>user</Icon>
+                <span className="profile-button-label">Mi espacio</span>
+              </button>
+            </div>
           </header>
 
+          {!OWN_BACK.includes(page) && (
+            <div className="page-content back-bar">
+              <button type="button" className="back-button" onClick={goBack}>
+                <Icon>back</Icon>
+                <span>Volver</span>
+              </button>
+            </div>
+          )}
+
           {page === 'home' && (
-            <HomePage
+            <ChatHome
               readyToAnimate={!isBooting}
-              latestGlucose={latestGlucose}
-              glucoseReadings={glucoseReadings}
-              onImportGlucose={handleImportGlucose}
-              onQuickAction={() => navigate('register')}
-              onOpenRapid={() => navigate('rapid')}
+              foods={foods}
+              readings={glucoseReadings}
+              onImportReadings={importReadings}
+              onNavigate={navigate}
+              theme={resolvedTheme}
+              iob={iob}
+              insulinEvents={insulinEvents}
+              activityEvents={activityEvents}
+              onAddInsulinEvent={addInsulinEvent}
+              onAddActivityEvent={addActivityEvent}
             />
           )}
           {page === 'register' && (
             <RegisterPage
               glucoseReadings={glucoseReadings}
-              onImportGlucose={handleImportGlucose}
+              onImportGlucose={importReadings}
               onOpenRapid={() => navigate('rapid')}
+              iob={iob}
+              insulinEvents={insulinEvents}
+              activityEvents={activityEvents}
+              onAddInsulinEvent={addInsulinEvent}
+              onAddActivityEvent={addActivityEvent}
+              onRemoveInsulinEvent={removeInsulinEvent}
+              onRemoveActivityEvent={removeActivityEvent}
             />
           )}
           {page === 'rapid' && (
@@ -289,7 +297,7 @@ function App() {
               mealNote={mealNote}
               setMealNote={setMealNote}
               onOpenMeal={() => navigate('meal')}
-              onBack={() => navigate('register')}
+              onBack={goBack}
             />
           )}
           {page === 'meal' && (
@@ -308,17 +316,21 @@ function App() {
               onAddFood={addFood}
               onConfirmEstimate={confirmEstimate}
               onRemoveFood={removeFood}
-              onBack={() => navigate('rapid')}
+              onBack={goBack}
             />
           )}
           {page === 'foods' && <FoodsPage onOpenMeal={() => navigate('meal')} />}
           {page === 'analytics' && <AnalyticsPage />}
-          {page === 'space' && <MySpacePage onOpenSettings={() => navigate('settings')} />}
-          {page === 'settings' && (
-            <SettingsPage
-              theme={theme}
-              setTheme={setTheme}
-              onBack={() => navigate('space')}
+          {page === 'exercises' && <ExercisesPage />}
+          {page === 'space' && (
+            <MySpacePage
+              onNavigate={navigate}
+              careParameters={careParameters}
+              careGuardrails={careGuardrails}
+              calcCoreParams={calcCoreParams}
+              careParamsWarning={careParamsWarning}
+              onSaveCareParameters={saveCareParameters}
+              onResetCareParameters={resetCareParameters}
             />
           )}
         </main>
@@ -327,8 +339,10 @@ function App() {
           {navItems.map((item) => (
             <button
               key={item.id}
+              type="button"
               className={page === item.id ? 'active' : ''}
-              onClick={() => navigate(item.id)}
+              onClick={() => goTab(item.id)}
+              title={item.label}
             >
               <Icon>{item.icon}</Icon>
               <span>{item.label}</span>
@@ -340,255 +354,89 @@ function App() {
   )
 }
 
-function PageHeading({
-  eyebrow,
-  title,
-  description,
-  action,
-}: {
-  eyebrow?: string
-  title: string
-  description?: string
-  action?: React.ReactNode
-}) {
-  return (
-    <div className="page-heading">
-      <div>
-        {eyebrow && <div className="eyebrow">{eyebrow}</div>}
-        <h1>{title}</h1>
-        {description && <p>{description}</p>}
-      </div>
-      {action}
-    </div>
-  )
-}
-
-function HomePage({
-  readyToAnimate = true,
-  latestGlucose = null,
-  glucoseReadings = [],
-  onImportGlucose,
-  onQuickAction,
-  onOpenRapid,
-}: {
-  readyToAnimate?: boolean
-  latestGlucose?: GlucoseReading | null
-  glucoseReadings?: GlucoseReading[]
-  onImportGlucose: (readings: GlucoseReading[]) => void
-  onQuickAction: () => void
-  onOpenRapid: () => void
-}) {
-  return (
-    <div className="page-content">
-      <PageHeading
-        eyebrow="RESUMEN DIARIO"
-        title="Hola, ¿cómo va tu día?"
-        description="Este es el resumen de tus registros de hoy."
-      />
-      <section className="glucose-card">
-        <div className="glucose-card-top">
-          <span>Última glucemia</span>
-          <span className="status-pill neutral">
-            {latestGlucose ? 'Importada desde CSV' : 'Registro de ejemplo'}
-          </span>
-        </div>
-        <div className="glucose-reading">
-          <strong>{latestGlucose ? latestGlucose.value : 112}</strong>
-          <span>{latestGlucose ? latestGlucose.unit : 'mg/dL'}</span>
-          <span className="trend">↘</span>
-        </div>
-        <div className="glucose-card-bottom">
-          <span>
-            {latestGlucose
-              ? new Date(latestGlucose.recordedAt).toLocaleString()
-              : 'Hoy, 15:42'}
-          </span>
-          <span className="range-label">
-            <i /> {latestGlucose ? 'Dato importado' : 'Dato ficticio'}
-          </span>
-        </div>
-      </section>
-
-      <section className="section-block">
-        <Chatbot
-          readyToAnimate={readyToAnimate}
-          existingReadings={glucoseReadings}
-          onImportReadings={onImportGlucose}
-        />
-      </section>
-
-      <section className="quick-section">
-        <div className="section-heading">
-          <div>
-            <h2>Accesos rápidos</h2>
-            <p>Registra una nueva actividad</p>
-          </div>
-        </div>
-        <div className="quick-grid">
-          <button onClick={onQuickAction}>
-            <span className="quick-icon glucose">
-              <Icon>droplet</Icon>
-            </span>
-            <strong>Glucemia</strong>
-            <small>Nueva medición</small>
-          </button>
-          <button onClick={onQuickAction}>
-            <span className="quick-icon basal">
-              <Icon>syringe</Icon>
-            </span>
-            <strong>Insulina basal</strong>
-            <small>Registrar dosis</small>
-          </button>
-          <button onClick={onOpenRapid}>
-            <span className="quick-icon rapid">
-              <Icon>activity</Icon>
-            </span>
-            <strong>Insulina rápida</strong>
-            <small>Bolo y corrección</small>
-          </button>
-          <button onClick={onQuickAction}>
-            <span className="quick-icon activity">
-              <Icon>activity</Icon>
-            </span>
-            <strong>Actividad</strong>
-            <small>Registrar evento</small>
-          </button>
-        </div>
-      </section>
-
-      <section className="section-block">
-        <div className="section-heading">
-          <div>
-            <h2>Insulina de hoy</h2>
-            <p>Administraciones registradas · datos de ejemplo</p>
-          </div>
-          <button className="text-button" onClick={onOpenRapid}>
-            Ver detalle <span>→</span>
-          </button>
-        </div>
-        <div className="insulin-grid">
-          <div className="metric-card basal-card">
-            <div className="metric-top">
-              <span className="metric-icon">
-                <Icon>syringe</Icon>
-              </span>
-              <span className="metric-type">BASAL</span>
-            </div>
-            <strong>
-              18 <small>U</small>
-            </strong>
-            <p>Última administración: 08:15</p>
-            <div className="metric-footer">
-              <span>Total del día</span>
-              <b>18 U</b>
-            </div>
-          </div>
-          <div className="metric-card rapid-card">
-            <div className="metric-top">
-              <span className="metric-icon">
-                <Icon>activity</Icon>
-              </span>
-              <span className="metric-type">RÁPIDA</span>
-            </div>
-            <strong>
-              — <small>U</small>
-            </strong>
-            <p>Sin administración registrada</p>
-            <div className="metric-footer">
-              <span>Total del día</span>
-              <b>— U</b>
-            </div>
-          </div>
-        </div>
-      </section>
-
-      <section className="section-block">
-        <div className="section-heading">
-          <div>
-            <h2>Insulina activa (IOB)</h2>
-            <p>Información independiente de la insulina basal</p>
-          </div>
-          <span className="info-mark">i</span>
-        </div>
-        <div className="iob-card">
-          <div>
-            <span className="iob-label">IOB estimada</span>
-            <strong>
-              — <small>U</small>
-            </strong>
-            <p>No hay bolos de ejemplo que aporten IOB.</p>
-          </div>
-          <div className="iob-visual">
-            <span>Información</span>
-            <div className="iob-track">
-              <i />
-            </div>
-            <small>No es una indicación de dosis</small>
-          </div>
-        </div>
-      </section>
-
-      <section className="section-block">
-        <div className="section-heading">
-          <div>
-            <h2>Comidas y eventos recientes</h2>
-            <p>Actividad registrada durante el día</p>
-          </div>
-          <button className="text-button" onClick={onQuickAction}>
-            Ver todos <span>→</span>
-          </button>
-        </div>
-        <div className="event-list">
-          <div className="event-row">
-            <span className="event-icon meal">
-              <Icon>utensils</Icon>
-            </span>
-            <div>
-              <strong>Desayuno</strong>
-              <small>Pan integral, palta · 08:30</small>
-            </div>
-            <b>32 g HC</b>
-          </div>
-          <div className="event-row">
-            <span className="event-icon glucose">
-              <Icon>droplet</Icon>
-            </span>
-            <div>
-              <strong>Glucemia</strong>
-              <small>
-                {latestGlucose
-                  ? `Medición · ${new Date(latestGlucose.recordedAt).toLocaleTimeString([], { hour: '2-digit', minute: '2-digit' })}`
-                  : 'Medición · 15:42'}
-              </small>
-            </div>
-            <b>
-              {latestGlucose
-                ? `${latestGlucose.value} ${latestGlucose.unit}`
-                : '112 mg/dL'}
-            </b>
-          </div>
-        </div>
-      </section>
-      <div className="demo-note">
-        Los valores y eventos mostrados son ficticios y sirven únicamente para visualizar la interfaz.
-      </div>
-    </div>
-  )
-}
-
 function RegisterPage({
   glucoseReadings,
   onImportGlucose,
   onOpenRapid,
+  iob,
+  insulinEvents,
+  activityEvents,
+  onAddInsulinEvent,
+  onAddActivityEvent,
+  onRemoveInsulinEvent,
+  onRemoveActivityEvent,
 }: {
   glucoseReadings: GlucoseReading[]
   onImportGlucose: (readings: GlucoseReading[]) => void
   onOpenRapid: () => void
+  iob: IobSummary
+  insulinEvents: InsulinEvent[]
+  activityEvents: ActivityEvent[]
+  onAddInsulinEvent: (input: {
+    kind: InsulinKind
+    units: number
+    recordedAt?: string
+    note?: string
+  }) => InsulinEvent | null
+  onAddActivityEvent: (input: {
+    name: string
+    minutes: number
+    intensity: ActivityIntensity
+    recordedAt?: string
+    note?: string
+  }) => ActivityEvent | null
+  onRemoveInsulinEvent: (id: string) => void
+  onRemoveActivityEvent: (id: string) => void
 }) {
   const [selected, setSelected] = useState('')
+  const [activeForm, setActiveForm] = useState<'basal' | 'activity' | null>(null)
+  const [basalUnits, setBasalUnits] = useState('')
+  const [basalNote, setBasalNote] = useState('')
+  const [activityName, setActivityName] = useState('')
+  const [activityMinutes, setActivityMinutes] = useState('30')
+  const [activityIntensity, setActivityIntensity] = useState<ActivityIntensity>('moderate')
+  const [activityNote, setActivityNote] = useState('')
+
+  const handleSaveBasal = () => {
+    const parsed = Number(basalUnits)
+    if (!Number.isFinite(parsed) || parsed <= 0) return
+    onAddInsulinEvent({
+      kind: 'basal',
+      units: parsed,
+      note: basalNote,
+    })
+    setBasalUnits('')
+    setBasalNote('')
+    setActiveForm(null)
+  }
+
+  const handleSaveActivity = () => {
+    const mins = Number(activityMinutes)
+    if (!activityName.trim() || !Number.isFinite(mins) || mins <= 0) return
+    onAddActivityEvent({
+      name: activityName,
+      minutes: mins,
+      intensity: activityIntensity,
+      note: activityNote,
+    })
+    setActivityName('')
+    setActivityMinutes('30')
+    setActivityNote('')
+    setActiveForm(null)
+  }
+
   const actions = [
     { title: 'Glucemia', subtitle: 'Registrar una medición', icon: 'droplet', tone: 'glucose' },
-    { title: 'Insulina basal', subtitle: 'Registrar administración', icon: 'syringe', tone: 'basal' },
+    {
+      title: 'Insulina basal',
+      subtitle: 'Registrar administración',
+      icon: 'syringe',
+      tone: 'basal',
+      action: () => {
+        setSelected('')
+        setActiveForm((cur) => (cur === 'basal' ? null : 'basal'))
+      },
+    },
     {
       title: 'Insulina rápida',
       subtitle: 'Bolo alimentario y corrección en una operación',
@@ -596,9 +444,19 @@ function RegisterPage({
       tone: 'rapid',
       action: onOpenRapid,
     },
-    { title: 'Actividad', subtitle: 'Ejercicio y movimiento', icon: 'activity', tone: 'activity' },
+    {
+      title: 'Actividad',
+      subtitle: 'Ejercicio y movimiento',
+      icon: 'activity',
+      tone: 'activity',
+      action: () => {
+        setSelected('')
+        setActiveForm((cur) => (cur === 'activity' ? null : 'activity'))
+      },
+    },
     { title: 'Otros eventos', subtitle: 'Notas y acontecimientos', icon: 'plus', tone: 'other' },
   ]
+
   return (
     <div className="page-content narrow-content">
       <PageHeading
@@ -606,12 +464,37 @@ function RegisterPage({
         title="¿Qué quieres registrar?"
         description="Selecciona el tipo de registro para continuar."
       />
+
+      <div className="iob-card">
+        <div>
+          <span className="iob-label">INSULINA ACTIVA ESTIMADA (IOB)</span>
+          <strong>
+            {iob.valueU} <small>U</small>
+          </strong>
+          <p>{iob.honestNote}</p>
+        </div>
+        <div className="iob-visual">
+          <span>
+            Insulina: {insulinEvents.length} · Actividad: {activityEvents.length}
+          </span>
+          <small>Ventana IOB: {iob.durationHours} h</small>
+        </div>
+      </div>
+
       <div className="action-list">
         {actions.map((action) => (
           <button
             key={action.title}
+            type="button"
             className="action-card"
-            onClick={() => (action.action ? action.action() : setSelected(action.title))}
+            onClick={() =>
+              action.action
+                ? action.action()
+                : (() => {
+                    setActiveForm(null)
+                    setSelected(action.title)
+                  })()
+            }
           >
             <span className={`action-icon ${action.tone}`}>
               <Icon>{action.icon}</Icon>
@@ -624,18 +507,182 @@ function RegisterPage({
           </button>
         ))}
       </div>
+
+      {activeForm === 'basal' && (
+        <div className="add-food-panel">
+          <h3>Registrar insulina basal</h3>
+          <label className="field-label" htmlFor="reg-basal-units">
+            Unidades (U)
+          </label>
+          <input
+            id="reg-basal-units"
+            className="text-input"
+            type="number"
+            min="0.1"
+            step="0.5"
+            placeholder="Ej. 12"
+            value={basalUnits}
+            onChange={(e) => setBasalUnits(e.target.value)}
+          />
+          <label className="field-label" htmlFor="reg-basal-note">
+            Nota (opcional)
+          </label>
+          <input
+            id="reg-basal-note"
+            className="text-input"
+            placeholder="Ej. Nocturna o matinal"
+            value={basalNote}
+            onChange={(e) => setBasalNote(e.target.value)}
+          />
+          <div className="panel-actions">
+            <button
+              type="button"
+              className="secondary-button"
+              onClick={() => setActiveForm(null)}
+            >
+              Cancelar
+            </button>
+            <button type="button" className="primary-button" onClick={handleSaveBasal}>
+              Guardar basal
+            </button>
+          </div>
+        </div>
+      )}
+
+      {activeForm === 'activity' && (
+        <div className="add-food-panel">
+          <h3>Registrar actividad</h3>
+          <label className="field-label" htmlFor="reg-activity-name">
+            Actividad
+          </label>
+          <input
+            id="reg-activity-name"
+            className="text-input"
+            placeholder="Ej. Caminata, bicicleta, entrenamiento"
+            value={activityName}
+            onChange={(e) => setActivityName(e.target.value)}
+          />
+          <label className="field-label" htmlFor="reg-activity-minutes">
+            Duración (minutos)
+          </label>
+          <input
+            id="reg-activity-minutes"
+            className="text-input"
+            type="number"
+            min="1"
+            step="1"
+            value={activityMinutes}
+            onChange={(e) => setActivityMinutes(e.target.value)}
+          />
+          <label className="field-label" htmlFor="reg-activity-intensity">
+            Intensidad
+          </label>
+          <select
+            id="reg-activity-intensity"
+            className="text-input"
+            value={activityIntensity}
+            onChange={(e) => setActivityIntensity(e.target.value as ActivityIntensity)}
+          >
+            <option value="low">Baja / suave</option>
+            <option value="moderate">Moderada</option>
+            <option value="high">Alta</option>
+          </select>
+          <label className="field-label" htmlFor="reg-activity-note">
+            Nota (opcional)
+          </label>
+          <input
+            id="reg-activity-note"
+            className="text-input"
+            placeholder="Ej. Antes de almorzar"
+            value={activityNote}
+            onChange={(e) => setActivityNote(e.target.value)}
+          />
+          <div className="panel-actions">
+            <button
+              type="button"
+              className="secondary-button"
+              onClick={() => setActiveForm(null)}
+            >
+              Cancelar
+            </button>
+            <button type="button" className="primary-button" onClick={handleSaveActivity}>
+              Guardar actividad
+            </button>
+          </div>
+        </div>
+      )}
+
       {selected && (
         <div className="inline-notice">
           <strong>{selected}</strong>
           <span>Esta pantalla se incorporará en una siguiente iteración del prototipo.</span>
-          <button onClick={() => setSelected('')}>Cerrar</button>
+          <button type="button" onClick={() => setSelected('')}>
+            Cerrar
+          </button>
         </div>
       )}
 
-      <GlucoseCsvImporter
-        existingReadings={glucoseReadings}
-        onImportReadings={onImportGlucose}
-      />
+      {insulinEvents.length > 0 && (
+        <div className="event-list">
+          {insulinEvents.map((item) => (
+            <div className="event-row" key={item.id}>
+              <span className="event-icon glucose">
+                <Icon>syringe</Icon>
+              </span>
+              <div>
+                <strong>
+                  Insulina {item.kind === 'rapid' ? 'rápida' : 'basal'}
+                  {item.note ? ` · ${item.note}` : ''}
+                </strong>
+                <small>{new Date(item.recordedAt).toLocaleString()}</small>
+              </div>
+              <b>{item.units} U</b>
+              <button
+                type="button"
+                className="mini-action remove"
+                onClick={() => onRemoveInsulinEvent(item.id)}
+                aria-label="Eliminar registro de insulina"
+                title="Eliminar"
+              >
+                ×
+              </button>
+            </div>
+          ))}
+        </div>
+      )}
+
+      {activityEvents.length > 0 && (
+        <div className="event-list">
+          {activityEvents.map((item) => (
+            <div className="event-row" key={item.id}>
+              <span className="event-icon meal">
+                <Icon>activity</Icon>
+              </span>
+              <div>
+                <strong>
+                  {item.name} ({item.minutes} min · {item.intensity})
+                </strong>
+                <small>
+                  {item.note ? `${item.note} · ` : ''}
+                  {new Date(item.recordedAt).toLocaleString()}
+                </small>
+              </div>
+              <b>{item.minutes} min</b>
+              <button
+                type="button"
+                className="mini-action remove"
+                onClick={() => onRemoveActivityEvent(item.id)}
+                aria-label="Eliminar registro de actividad"
+                title="Eliminar"
+              >
+                ×
+              </button>
+            </div>
+          ))}
+        </div>
+      )}
+
+      <GlucoseCsvImporter existingReadings={glucoseReadings} onImportReadings={onImportGlucose} />
 
       {glucoseReadings.length > 0 && (
         <div className="event-list">
@@ -682,7 +729,7 @@ function RapidPage({
 }) {
   return (
     <div className="page-content narrow-content">
-      <button className="back-button" onClick={onBack}>
+      <button type="button" className="back-button" onClick={onBack}>
         ← Volver a Registrar
       </button>
       <PageHeading
@@ -699,7 +746,7 @@ function RapidPage({
         value={mealNote}
         onChange={(e) => setMealNote(e.target.value)}
       />
-      <button className="component-card food-component" onClick={onOpenMeal}>
+      <button type="button" className="component-card food-component" onClick={onOpenMeal}>
         <span className="component-symbol">
           <Icon>utensils</Icon>
         </span>
@@ -749,6 +796,7 @@ function RapidPage({
       </div>
       <div className="form-actions">
         <button
+          type="button"
           className="primary-button"
           onClick={() => window.alert('Prototipo: el registro no se guarda todavía.')}
         >
@@ -779,7 +827,7 @@ function MealPage(props: {
 }) {
   return (
     <div className="page-content narrow-content">
-      <button className="back-button" onClick={props.onBack}>
+      <button type="button" className="back-button" onClick={props.onBack}>
         ← Volver a Insulina rápida
       </button>
       <PageHeading
@@ -788,6 +836,7 @@ function MealPage(props: {
         description="Agrega alimentos o recetas y revisa sus carbohidratos antes de continuar."
         action={
           <button
+            type="button"
             className="primary-button small-button"
             onClick={() => props.setShowAddFood(!props.showAddFood)}
           >
@@ -821,6 +870,7 @@ function MealPage(props: {
             <div className="food-actions">
               {food.status === 'estimated' && (
                 <button
+                  type="button"
                   className="mini-action confirm"
                   onClick={() => props.onConfirmEstimate(food.id)}
                   aria-label={`Confirmar ${food.name}`}
@@ -830,6 +880,7 @@ function MealPage(props: {
                 </button>
               )}
               <button
+                type="button"
                 className="mini-action remove"
                 onClick={() => props.onRemoveFood(food.id)}
                 aria-label={`Eliminar ${food.name}`}
@@ -884,12 +935,13 @@ function MealPage(props: {
           </select>
           <div className="panel-actions">
             <button
+              type="button"
               className="secondary-button"
               onClick={() => props.setShowAddFood(false)}
             >
               Cancelar
             </button>
-            <button className="primary-button" onClick={props.onAddFood}>
+            <button type="button" className="primary-button" onClick={props.onAddFood}>
               Agregar elemento
             </button>
           </div>
@@ -935,7 +987,7 @@ function FoodsPage({ onOpenMeal }: { onOpenMeal: () => void }) {
         title="Alimentos y recetas"
         description="Organiza alimentos y preparaciones para reutilizarlos en tus comidas."
         action={
-          <button className="primary-button small-button" onClick={onOpenMeal}>
+          <button type="button" className="primary-button small-button" onClick={onOpenMeal}>
             ＋ Probar registro
           </button>
         }
@@ -949,7 +1001,7 @@ function FoodsPage({ onOpenMeal }: { onOpenMeal: () => void }) {
           En esta etapa puedes probar cómo se agregan alimentos a una comida desde el registro de
           insulina rápida.
         </p>
-        <button className="secondary-button" onClick={onOpenMeal}>
+        <button type="button" className="secondary-button" onClick={onOpenMeal}>
           Abrir detalle de comida
         </button>
       </div>
@@ -979,138 +1031,12 @@ function AnalyticsPage() {
   )
 }
 
-function MySpacePage({ onOpenSettings }: { onOpenSettings: () => void }) {
-  const sections = [
-    {
-      icon: 'user',
-      title: 'Mi perfil',
-      desc: 'Nombre, apodo y avatar opcional',
-      detail: 'Personalización local, sin necesidad de crear una cuenta.',
-      action: false,
-    },
-    {
-      icon: 'palette',
-      title: 'Apariencia',
-      desc: 'Tema automático, claro u oscuro',
-      detail: 'Personaliza cómo se ve Libélula.',
-      action: true,
-    },
-    {
-      icon: 'sliders',
-      title: 'Preferencias',
-      desc: 'Unidades, formatos y notificaciones',
-      detail: 'Opciones adicionales se habilitarán más adelante.',
-      action: false,
-    },
-    {
-      icon: 'settings',
-      title: 'Configuración',
-      desc: 'Ajustes generales y funcionales',
-      detail: 'Preferencias de la aplicación.',
-      action: true,
-    },
-    {
-      icon: 'database',
-      title: 'Datos y respaldo',
-      desc: 'Exportación, copias y sincronización futura',
-      detail: 'La persistencia y las copias aún no están activas.',
-      action: false,
-    },
-    {
-      icon: 'info',
-      title: 'Acerca de Libélula',
-      desc: 'Versión, información y créditos',
-      detail: 'Prototipo de interfaz · Etapa 1.',
-      action: false,
-    },
-  ]
+function Root() {
   return (
-    <div className="page-content narrow-content">
-      <PageHeading
-        eyebrow="ÁREA PERSONAL"
-        title="Mi espacio"
-        description="Tu espacio para personalizar y configurar Libélula."
-      />
-      <div className="space-profile-card">
-        <span className="space-avatar">
-          <Icon>user</Icon>
-        </span>
-        <div>
-          <strong>Tu perfil personal</strong>
-          <small>La aplicación funciona localmente, sin cuenta.</small>
-        </div>
-        <span className="local-tag">Local</span>
-      </div>
-      <div className="space-grid">
-        {sections.map((item) => (
-          <button
-            key={item.title}
-            className="space-item"
-            onClick={item.action ? onOpenSettings : undefined}
-            disabled={!item.action}
-          >
-            <span className="space-item-icon">
-              <Icon>{item.icon}</Icon>
-            </span>
-            <span className="space-item-copy">
-              <strong>{item.title}</strong>
-              <small>{item.desc}</small>
-              <em>{item.detail}</em>
-            </span>
-            <Icon>chevron</Icon>
-          </button>
-        ))}
-      </div>
-      <p className="demo-note">
-        Los apartados que todavía no tienen una pantalla funcional se muestran como estructura
-        prevista para próximas etapas.
-      </p>
-    </div>
+    <AppSettingsProvider>
+      <App />
+    </AppSettingsProvider>
   )
 }
 
-function SettingsPage({
-  theme,
-  setTheme,
-  onBack,
-}: {
-  theme: 'system' | 'light' | 'dark'
-  setTheme: (v: 'system' | 'light' | 'dark') => void
-  onBack: () => void
-}) {
-  return (
-    <div className="page-content narrow-content">
-      <button className="back-button" onClick={onBack}>
-        ← Volver a Mi espacio
-      </button>
-      <PageHeading
-        eyebrow="MI ESPACIO"
-        title="Configuración"
-        description="Personaliza los ajustes generales de Libélula."
-      />
-      <section className="settings-card">
-        <h2>Tema de la aplicación</h2>
-        <p>Automático sigue la preferencia de apariencia de tu dispositivo.</p>
-        <div className="theme-options">
-          {(['system', 'light', 'dark'] as const).map((value) => (
-            <button
-              key={value}
-              className={theme === value ? 'selected' : ''}
-              onClick={() => setTheme(value)}
-            >
-              <Icon>
-                {value === 'system' ? 'monitor' : value === 'light' ? 'sun' : 'moon'}
-              </Icon>
-              <span>
-                {value === 'system' ? 'Automático' : value === 'light' ? 'Claro' : 'Oscuro'}
-              </span>
-              {theme === value && <Icon className="check-icon">check</Icon>}
-            </button>
-          ))}
-        </div>
-      </section>
-    </div>
-  )
-}
-
-export default App
+export default Root

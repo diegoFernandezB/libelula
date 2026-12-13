@@ -1,8 +1,13 @@
 .df-anim-root {
   --df-size: 40px;
-  --df-duration: 1.2s;
-  --df-angle-y: 44deg;
+  --df-base: 2.8s;
+  --df-factor: 1;
+  --df-duration: calc(var(--df-base) * var(--df-factor));
+  --df-angle-y: 40deg;
   --df-angle-z: 3deg;
+  --df-color: #E6A15C;
+  --df-glow: 6px;
+  --df-glow-alpha: 38%;
 
   display: inline-flex;
   align-items: center;
@@ -12,26 +17,53 @@
   flex: none;
   flex-shrink: 0;
   vertical-align: middle;
+  filter: drop-shadow(0 0 var(--df-glow) color-mix(in srgb, var(--df-color) var(--df-glow-alpha), transparent));
   transition: filter 0.35s ease;
 }
 
-.df-anim-root.df-mood-calm {
-  --df-duration: 1.1s;
-  --df-angle-y: 40deg;
+.df-anim-root.df-persona-luk {
+  --df-base: 2.8s;
+  --df-angle-y: 38deg;
   --df-angle-z: 2.5deg;
+  --df-color: #E6A15C;
+  --df-glow: 6px;
+  --df-glow-alpha: 38%;
 }
 
-.df-anim-root.df-mood-thinking {
-  --df-duration: 0.42s;
+.df-anim-root.df-persona-glik {
+  --df-base: 1.1s;
+  --df-angle-y: 46deg;
+  --df-angle-z: 4deg;
+  --df-color: #22B8CF;
+  --df-glow: 5px;
+  --df-glow-alpha: 55%;
+  filter: contrast(1.14) saturate(1.1) drop-shadow(0 0 var(--df-glow) color-mix(in srgb, var(--df-color) var(--df-glow-alpha), transparent));
+}
+
+.df-anim-root.df-persona-gluk {
+  --df-base: 3.6s;
+  --df-angle-y: 32deg;
+  --df-angle-z: 1.5deg;
+  --df-color: #C86D51;
+  --df-glow: 16px;
+  --df-glow-alpha: 42%;
+}
+
+.df-anim-root.df-activity-calm {
+  --df-factor: 1;
+}
+
+.df-anim-root.df-activity-thinking {
+  --df-factor: 0.35;
   --df-angle-y: 50deg;
   --df-angle-z: 4deg;
 }
 
-.df-anim-root.df-mood-burst {
-  --df-duration: 0.24s;
+.df-anim-root.df-activity-burst {
+  --df-factor: 0.2;
   --df-angle-y: 56deg;
   --df-angle-z: 5deg;
-  filter: drop-shadow(0 0 8px rgba(112, 184, 178, 0.45));
+  --df-glow-alpha: 70%;
 }
 
 .df-anim-stage {
@@ -39,6 +71,14 @@
   width: 100%;
   height: 100%;
   perspective: 700px;
+}
+
+.df-anim-root.df-persona-luk .df-anim-stage {
+  animation: dfLukHover var(--df-duration) ease-in-out infinite alternate;
+}
+
+.df-anim-root.df-persona-gluk .df-anim-stage {
+  animation: dfGlukBreathe var(--df-duration) ease-in-out infinite alternate;
 }
 
 .df-anim-layer {
@@ -57,6 +97,11 @@
   z-index: 3;
 }
 
+.df-anim-root.df-persona-gluk .df-body-center {
+  opacity: 0.92;
+  animation: dfGlukBodySoft var(--df-duration) ease-in-out infinite alternate;
+}
+
 .df-wing-left {
   clip-path: inset(0 53.5% 0 0);
   transform-origin: 46.5% 43%;
@@ -71,6 +116,13 @@
   z-index: 1;
 }
 
+.df-anim-root.df-persona-gluk .df-wing-left,
+.df-anim-root.df-persona-gluk .df-wing-right {
+  opacity: 0.72;
+}
+
+.df-anim-root.is-paused .df-anim-stage,
+.df-anim-root.is-paused .df-body-center,
 .df-anim-root.is-paused .df-wing-left,
 .df-anim-root.is-paused .df-wing-right {
   animation-play-state: paused;
@@ -94,9 +146,45 @@
   }
 }
 
+@keyframes dfLukHover {
+  0% {
+    transform: translateY(0px);
+  }
+  100% {
+    transform: translateY(-2px);
+  }
+}
+
+@keyframes dfGlukBreathe {
+  0% {
+    transform: scale(0.96);
+  }
+  100% {
+    transform: scale(1.04);
+  }
+}
+
+@keyframes dfGlukBodySoft {
+  0% {
+    opacity: 0.86;
+  }
+  100% {
+    opacity: 1;
+  }
+}
+
 @media (prefers-reduced-motion: reduce) {
+  .df-anim-stage,
+  .df-body-center,
   .df-wing-left,
   .df-wing-right {
     animation: none;
   }
+}
+
+[data-motion="reduced"] .df-anim-stage,
+[data-motion="reduced"] .df-body-center,
+[data-motion="reduced"] .df-wing-left,
+[data-motion="reduced"] .df-wing-right {
+  animation: none;
 }
